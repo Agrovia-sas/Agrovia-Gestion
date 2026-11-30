@@ -9,6 +9,7 @@ import { $, bolsas, fecha, fechaHora, hoy, ESTADO_COMISION, ESTADO_LOGISTICO, MO
 import {
   agregarParticipante,
   borrarCarga,
+  editarCarga,
   cambiarComision,
   cancelarOperacion,
   editarOperacion,
@@ -211,7 +212,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
               }
               empty={!cargas?.length ? "Todavía no hay cargas." : undefined}
             >
-              {(cargas ?? []).map((cg) => (
+              {(cargas ?? []).map((cg) => [
                 <tr key={cg.id}>
                   <td className={td}>{fecha(cg.fecha)}{cg.es_apertura && <div><Badge>Apertura</Badge></div>}</td>
                   <td className={td + " num font-medium"}>{bolsas(cg.bolsas)}</td>
@@ -223,8 +224,38 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                       <ActionForm action={borrarCarga.bind(null, id, cg.id)} submit="Borrar" variant="danger" confirm={`¿Borrar la carga de ${cg.bolsas} bolsas? Queda registrado en el historial.`} className="space-y-1 text-xs" />
                     )}
                   </td>
-                </tr>
-              ))}
+                </tr>,
+                activa && (
+                  <tr key={`${cg.id}-editar`} className="border-t-0">
+                    <td colSpan={6} className="px-3 pb-3 pt-0">
+                      <details>
+                        <summary className="cursor-pointer text-xs font-medium text-marca">✎ Editar esta carga</summary>
+                        <ActionForm action={editarCarga.bind(null, id, cg.id)} submit="Guardar carga" resetOnSuccess={false} className="mt-3 space-y-3 rounded-lg border border-borde bg-fondo p-3">
+                          <div className="grid gap-3 sm:grid-cols-4">
+                            <Field label="Fecha"><input type="date" name="fecha" defaultValue={cg.fecha} className={inputCls} /></Field>
+                            <Field label="Bolsas *"><input name="bolsas" inputMode="numeric" required defaultValue={cg.bolsas} className={inputCls} /></Field>
+                            <Field label="Carga desde">
+                              <select name="ubicacion" defaultValue={cg.ingenio_id ? `ingenio:${cg.ingenio_id}` : cg.deposito_id ? `deposito:${cg.deposito_id}` : ""} className={inputCls}>
+                                <option value="">—</option>
+                                {c.ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                              </select>
+                            </Field>
+                            <Field label="Transportista">
+                              <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" defaultValue={cg.transportista_id} />
+                            </Field>
+                            <Field label="Chofer"><input name="chofer" defaultValue={cg.chofer ?? ""} className={inputCls} /></Field>
+                            <Field label="Patente"><input name="patente" defaultValue={cg.patente ?? ""} className={inputCls} /></Field>
+                            <Field label="Remito"><input name="remito" defaultValue={cg.remito ?? ""} className={inputCls} /></Field>
+                            <Field label="Orden de retiro"><input name="orden_retiro" defaultValue={cg.orden_retiro ?? ""} className={inputCls} /></Field>
+                            <Field label="Observaciones" className="sm:col-span-4"><input name="observaciones" defaultValue={cg.observaciones ?? ""} className={inputCls} /></Field>
+                          </div>
+                          {cg.es_apertura && <input type="hidden" name="es_apertura" value="on" />}
+                        </ActionForm>
+                      </details>
+                    </td>
+                  </tr>
+                ),
+              ])}
             </Table>
             {activa && (o.bolsas_pendientes ?? 0) > 0 && (
               <details className="mt-4 rounded-lg border border-borde p-4" open={(cargas?.length ?? 0) === 0}>

@@ -55,3 +55,14 @@ begin
   perform t.falla(format('update operaciones set estado_comercial = ''cancelada'', motivo_cancelacion = ''x'' where id = %L', op),
                   'ya tiene', 'cancelar con cargas');
 end $$;
+
+-- Editar una carga: se recalcula y se controla el límite
+do $$
+declare op uuid; c uuid;
+begin
+  op := t.operacion('facturado', 600, 35000, 35500);
+  c := t.cargar(op, 300, 'E-1');
+  update cargas set bolsas = 600, chofer = 'Juan Pérez' where id = c;
+  perform t.igual((select estado_logistico from operaciones where id = op), 'carga_completada'::estado_logistico, 'editar completa la carga');
+  perform t.falla(format('update cargas set bolsas = 601 where id = %L', c), 'supera lo pendiente', 'editar no pasa del total');
+end $$;

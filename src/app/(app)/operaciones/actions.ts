@@ -115,6 +115,21 @@ export async function registrarCarga(_prev: Resultado, formData: FormData): Prom
   return { ok: `Carga de ${d.bolsas} bolsas registrada.` };
 }
 
+/** Corrige una carga ya registrada. La base vuelve a controlar que no se pase de lo pendiente. */
+export async function editarCarga(operacionId: string, cargaId: string, _prev: Resultado, formData: FormData): Promise<Resultado> {
+  const p = esquemaCarga.omit({ operacion_id: true }).safeParse(Object.fromEntries(formData));
+  if (!p.success) return { error: errorZod(p.error) };
+  const { ubicacion: u, ...d } = p.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("cargas").update({ ...d, ...ubicacion(u) }).eq("id", cargaId);
+  if (error) return { error: mensajeError(error) };
+  revalidatePath(`/operaciones/${operacionId}`);
+  revalidatePath("/cargas");
+  revalidatePath("/custodia");
+  revalidatePath("/");
+  return { ok: "Carga corregida." };
+}
+
 export async function borrarCarga(operacionId: string, cargaId: string, _prev: Resultado): Promise<Resultado> {
   const supabase = await createClient();
   const { error } = await supabase.from("cargas").delete().eq("id", cargaId);
