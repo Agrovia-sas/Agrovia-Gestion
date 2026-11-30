@@ -27,7 +27,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
   {
     titulo: "Finanzas",
     items: [
-      { href: "/pronto/cuentas-corrientes", label: "Cuentas corrientes", icon: "≡", pronto: true },
+      { href: "/cuentas", label: "Cuentas corrientes", icon: "≡" },
       { href: "/tesoreria/galicia", label: "Banco Galicia", icon: "$" },
       { href: "/tesoreria/caja", label: "Caja y efectivo", icon: "¤" },
       { href: "/pronto/echeqs", label: "Gestión de eCheqs", icon: "✎", pronto: true },
