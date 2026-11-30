@@ -37,7 +37,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     .in("tipo", ["reposicion", "entrega"])
     .is("carga_id", null);
 
-  const [{ data: cargas }, { data: ajustes }, { data: participantes }, { data: pagos }, { data: historial }, { data: marca }, c] = await Promise.all([
+  const [{ data: cargas }, { data: ajustes }, { data: participantes }, { data: pagos }, { data: historial }, { data: marca }, c, { data: cuentas }] = await Promise.all([
     supabase.from("cargas").select("*, transportista:terceros(razon_social), ingenio:ingenios(nombre), deposito:depositos(nombre)").eq("operacion_id", id).order("fecha"),
     supabase.from("operacion_ajustes").select("*").eq("operacion_id", id).order("created_at"),
     supabase.from("comision_participantes").select("*, tercero:terceros(razon_social)").eq("comision_id", o.comision_id!),
@@ -45,6 +45,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     supabase.from("auditoria").select("id, tabla, accion, fecha, valor_anterior, valor_nuevo").or(`registro_id.eq.${id},registro_id.eq.${o.comision_id}`).order("fecha", { ascending: false }).limit(30),
     o.marca_id ? supabase.from("marcas").select("nombre").eq("id", o.marca_id).maybeSingle() : Promise.resolve({ data: null }),
     cargarCatalogos(supabase),
+    supabase.from("v_obligaciones").select("id, sentido, tipo, importe, aplicado, pendiente, tercero:terceros(razon_social)").eq("operacion_id", id).neq("tipo", "comision").order("sentido"),
   ]);
 
   const activa = o.estado_comercial === "cerrada";
@@ -378,6 +379,21 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="space-y-6">
+          {(cuentas ?? []).length > 0 && (
+            <Card title="Cobros y pagos de esta operación">
+              <div className="space-y-4 text-sm">
+                {(cuentas ?? []).map((b) => (
+                  <dl key={b.id} className="space-y-1">
+                    <p className="font-medium">{b.sentido === "cobrar" ? "Te debe" : "Le debés a"} {b.tercero?.razon_social}</p>
+                    <div className="flex justify-between"><dt className="text-texto-2">Total</dt><dd className="tabular-nums">{$(b.importe)}</dd></div>
+                    <div className="flex justify-between"><dt className="text-texto-2">{b.sentido === "cobrar" ? "Cobrado" : "Pagado"}</dt><dd className="tabular-nums">{$(b.aplicado)}</dd></div>
+                    <div className="flex justify-between border-t border-borde pt-1"><dt>Saldo</dt><dd className={`font-semibold tabular-nums ${Number(b.pendiente) > 0 ? "text-pendiente" : "text-ok"}`}>{Number(b.pendiente) > 0 ? $(b.pendiente) : "Saldado"}</dd></div>
+                  </dl>
+                ))}
+              </div>
+            </Card>
+          )}
+
           {/* Comisión */}
           <Card title={esFacturado ? "Comisión" : "Utilidad"}>
             <dl className="space-y-2 text-sm">
@@ -387,7 +403,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
               <div className="flex justify-between"><dt className="text-texto-2">Cálculo</dt><dd>{TIPO_COMISION[o.comision_tipo!]}{o.comision_valor ? ` (${Number(o.comision_valor)})` : ""}</dd></div>
               <div className="flex justify-between border-t border-borde pt-2"><dt>Bruta</dt><dd className="font-medium tabular-nums">{$(o.comision_bruta)}</dd></div>
               <div className="flex justify-between"><dt>Parte AGROVIA</dt><dd className="text-lg font-semibold tabular-nums text-marca">{$(o.comision_neta_agrovia)}</dd></div>
-              <div className="flex justify-between"><dt className="text-texto-2">Cobrado</dt><dd className="tabular-nums">{$(o.importe_cobrado)}</dd></div>
+              <div className="flex justify-between"><dt className="text-texto-2">{esFacturado ? "Cobrado" : "Ganancia ya cobrada"}</dt><dd className="tabular-nums">{$(o.importe_cobrado)}</dd></div>
               {o.fecha_exigible && <div className="flex justify-between"><dt className="text-texto-2">Exigible desde</dt><dd>{fecha(o.fecha_exigible)}</dd></div>}
               {o.fecha_cobro && <div className="flex justify-between"><dt className="text-texto-2">Cobrada el</dt><dd>{fecha(o.fecha_cobro)}</dd></div>}
               {esFacturado && <p className="pt-2 text-xs text-texto-2">Si se factura, se cobra comisión neta + IVA 21% ({$(Number(o.comision_bruta) * 1.21)}).</p>}
