@@ -1,4 +1,5 @@
 import { cargarDocumentos } from "@/lib/documentos-server";
+import { docsFaltantes } from "@/lib/documentos";
 import { ListaDocumentos } from "@/components/lista-documentos";
 import { SubirDocumento } from "@/components/subir-documento";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     getSesion(),
   ]);
   const puedeDocs = sesion.perfil?.rol === "admin" || sesion.perfil?.rol === "operador";
+  const faltanDocs = o.estado_comercial === "cancelada" ? [] : docsFaltantes(o.modalidad!, o.fecha_cierre, docs.map((d) => d.tipo));
 
   const activa = o.estado_comercial === "cerrada";
   const esFacturado = o.modalidad === "facturado";
@@ -359,6 +361,9 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
 
           {/* Documentación */}
           <Card title={`Documentación (${docs.length})`}>
+            {faltanDocs.length > 0 && (
+              <p className="mb-3 rounded-lg border border-vencido/30 bg-vencido/5 px-3 py-2 text-sm font-medium text-vencido">Falta: {faltanDocs.join(" y ")}</p>
+            )}
             <ListaDocumentos docs={docs} puedeBorrar={puedeDocs} />
             {puedeDocs && (
               <details className="mt-4 rounded-lg border border-borde p-3" open={docs.length === 0}>

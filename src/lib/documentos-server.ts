@@ -1,5 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
-import { BUCKET } from "@/lib/documentos";
+import { BUCKET, CONTROL_DOCS_DESDE, DOCS_REQUERIDOS, docsFaltantes } from "@/lib/documentos";
 import type { DocFila } from "@/components/lista-documentos";
 
 type Cliente = Awaited<ReturnType<typeof createClient>>;
@@ -48,4 +48,33 @@ export async function cargarDocumentos(supabase: Cliente, f: { operacionId?: str
     docs = docs.filter((d) => [d.nombre, d.notas, d.operacion?.numero, d.operacion?.detalle].some((s) => s?.toLowerCase().includes(t)));
   }
   return docs;
+}
+
+export type OpSinDocs = { id: string; numero: string; detalle: string; fecha: string; faltan: string[] };
+
+/** Operaciones (desde CONTROL_DOCS_DESDE) a las que les falta factura o LP. */
+export async function operacionesSinDocs(supabase: Cliente): Promise<OpSinDocs[]> {
+  const { data: ops } = await supabase
+    .from("v_operaciones")
+    .select("id, numero, numero_seq, modalidad, fecha_cierre, vendedor, comprador")
+    .gte("fecha_cierre", CONTROL_DOCS_DESDE)
+    .neq("estado_comercial", "cancelada")
+    .in("modalidad", Object.keys(DOCS_REQUERIDOS).filter((m) => DOCS_REQUERIDOS[m].length > 0) as ("facturado" | "compraventa")[])
+    .order("fecha_cierre");
+  if (!ops?.length) return [];
+  const { data: v } = await supabase
+    .from("documento_vinculos")
+    .select("operacion_id, documento:documentos!inner(tipo)")
+    .in("operacion_id", ops.map((o) => o.id!));
+  const tipos = new Map<string, string[]>();
+  (v ?? []).forEach((x) => tipos.set(x.operacion_id!, [...(tipos.get(x.operacion_id!) ?? []), x.documento!.tipo]));
+  return ops
+    .map((o) => ({
+      id: o.id!,
+      numero: o.numero!,
+      detalle: [o.vendedor, o.comprador].filter(Boolean).join(" → "),
+      fecha: o.fecha_cierre!,
+      faltan: docsFaltantes(o.modalidad!, o.fecha_cierre, tipos.get(o.id!) ?? []),
+    }))
+    .filter((o) => o.faltan.length > 0);
 }

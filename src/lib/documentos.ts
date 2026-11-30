@@ -21,3 +21,22 @@ export function tamano(bytes: number | null | undefined): string {
 }
 
 export const BUCKET = "documentos";
+
+/** Desde cuándo se controla que cada operación tenga su documentación. */
+export const CONTROL_DOCS_DESDE = "2027-01-01";
+
+/** Qué documentos tiene que tener cada operación según su modalidad. */
+export const DOCS_REQUERIDOS: Record<string, { tipo: string; label: string }[]> = {
+  facturado: [{ tipo: "factura", label: "Factura de comisión" }],
+  compraventa: [
+    { tipo: "liquido_producto", label: "LP / factura de compra" },
+    { tipo: "factura", label: "Factura de venta" },
+  ],
+  menudeo: [],
+};
+
+export function docsFaltantes(modalidad: string, fechaCierre: string | null, tipos: Iterable<string>): string[] {
+  if (!fechaCierre || fechaCierre < CONTROL_DOCS_DESDE) return [];
+  const tiene = new Set(tipos);
+  return (DOCS_REQUERIDOS[modalidad] ?? []).filter((r) => !tiene.has(r.tipo)).map((r) => r.label);
+}

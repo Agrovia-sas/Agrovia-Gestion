@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ButtonLink, Card, EstadoCarga, PageHeader, Stat, Table, cx, td, th } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
+import { operacionesSinDocs } from "@/lib/documentos-server";
+import { ListaOpsSinDocs } from "@/components/ops-sin-docs";
 import { CAMPOS_PENDIENTES, ESTADOS_PENDIENTES, diasDesde, pendienteAgrovia } from "@/lib/comisiones";
 import { $, bolsas, fecha, hoy, primerDiaDelMes, MODALIDADES } from "@/lib/format";
 
@@ -13,7 +15,7 @@ export default async function Panel() {
   const mes = primerDiaDelMes();
 
   const anio = hoy().slice(0, 4);
-  const [{ data: pendientesRaw }, { data: abiertasRaw }, { data: delAnio }, { data: vencidas }, { data: custodia }] = await Promise.all([
+  const [{ data: pendientesRaw }, { data: abiertasRaw }, { data: delAnio }, { data: vencidas }, { data: custodia }, sinDocs] = await Promise.all([
     // Todas las comisiones que se deben, de cualquier mes
     supabase
       .from("v_operaciones")
@@ -43,6 +45,7 @@ export default async function Panel() {
       .gt("dias_atraso", 0)
       .order("vencimiento"),
     supabase.from("v_custodia_saldos").select("dueno_id, dueno, fisicas, a_reponer_total, libres").order("dueno"),
+    operacionesSinDocs(supabase),
   ]);
   const enCustodia = (custodia ?? []).filter((x) => (x.fisicas ?? 0) !== 0 || (x.a_reponer_total ?? 0) !== 0);
 
@@ -153,10 +156,18 @@ export default async function Panel() {
 
         <div className="space-y-6">
           <Card title="Alertas">
-            {(vencidas ?? []).length === 0 && viejas === 0 ? (
+            {(vencidas ?? []).length === 0 && viejas === 0 && sinDocs.length === 0 ? (
               <p className="text-sm text-texto-2">Sin alertas. 👌</p>
             ) : (
               <ul className="space-y-3">
+                {sinDocs.length > 0 && (
+                  <li className="rounded-lg border border-vencido/30 bg-vencido/5 p-3 text-sm">
+                    <Link href="/documentos" className="font-medium text-vencido hover:underline">
+                      {sinDocs.length} {sinDocs.length === 1 ? "operación sin" : "operaciones sin"} factura o LP
+                    </Link>
+                    <div className="mt-2"><ListaOpsSinDocs ops={sinDocs} max={5} /></div>
+                  </li>
+                )}
                 {viejas > 0 && (
                   <li className="rounded-lg border border-pendiente/40 bg-pendiente/10 p-3 text-sm">
                     <Link href="/comisiones/pendientes" className="font-medium hover:underline">
