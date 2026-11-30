@@ -1255,6 +1255,7 @@ export type Database = {
           id: string
           mime: string | null
           nombre: string
+          notas: string | null
           storage_path: string
           subido_por: string | null
           tamano_bytes: number | null
@@ -1265,6 +1266,7 @@ export type Database = {
           id?: string
           mime?: string | null
           nombre: string
+          notas?: string | null
           storage_path: string
           subido_por?: string | null
           tamano_bytes?: number | null
@@ -1275,6 +1277,7 @@ export type Database = {
           id?: string
           mime?: string | null
           nombre?: string
+          notas?: string | null
           storage_path?: string
           subido_por?: string | null
           tamano_bytes?: number | null

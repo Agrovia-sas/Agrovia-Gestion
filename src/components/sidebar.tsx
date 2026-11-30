@@ -20,6 +20,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
       { href: "/custodia", label: "Bolsas en custodia", icon: "⌂" },
       { href: "/comisiones", label: "Comisiones", icon: "%" },
       { href: "/comisiones/pendientes", label: "Comisiones pendientes", icon: "!" },
+      { href: "/documentos", label: "Documentación", icon: "▧" },
       { href: "/pronto/reposiciones", label: "Reposiciones", icon: "↺", pronto: true },
       { href: "/pronto/rentabilidad", label: "Rentabilidad", icon: "↗", pronto: true },
     ],

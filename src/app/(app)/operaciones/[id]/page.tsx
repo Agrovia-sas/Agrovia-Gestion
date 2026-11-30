@@ -1,9 +1,12 @@
+import { cargarDocumentos } from "@/lib/documentos-server";
+import { ListaDocumentos } from "@/components/lista-documentos";
+import { SubirDocumento } from "@/components/subir-documento";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { SelectTercero } from "@/components/select-tercero";
 import { Badge, Card, Field, ProgressBar, Table, inputCls, td, th, tonoComision, tonoLogistico } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getSesion } from "@/lib/supabase/server";
 import { cargarCatalogos } from "@/lib/catalogos";
 import { $, bolsas, fecha, fechaHora, hoy, ESTADO_COMISION, ESTADO_LOGISTICO, MODALIDADES, TIPO_COMISION } from "@/lib/format";
 import {
@@ -37,7 +40,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     .in("tipo", ["reposicion", "entrega"])
     .is("carga_id", null);
 
-  const [{ data: cargas }, { data: ajustes }, { data: participantes }, { data: pagos }, { data: historial }, { data: marca }, c, { data: cuentas }] = await Promise.all([
+  const [{ data: cargas }, { data: ajustes }, { data: participantes }, { data: pagos }, { data: historial }, { data: marca }, c, { data: cuentas }, docs, sesion] = await Promise.all([
     supabase.from("cargas").select("*, transportista:terceros(razon_social), ingenio:ingenios(nombre), deposito:depositos(nombre)").eq("operacion_id", id).order("fecha"),
     supabase.from("operacion_ajustes").select("*").eq("operacion_id", id).order("created_at"),
     supabase.from("comision_participantes").select("*, tercero:terceros(razon_social)").eq("comision_id", o.comision_id!),
@@ -46,7 +49,10 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     o.marca_id ? supabase.from("marcas").select("nombre").eq("id", o.marca_id).maybeSingle() : Promise.resolve({ data: null }),
     cargarCatalogos(supabase),
     supabase.from("v_obligaciones").select("id, sentido, tipo, importe, aplicado, pendiente, tercero:terceros(razon_social)").eq("operacion_id", id).neq("tipo", "comision").order("sentido"),
+    cargarDocumentos(supabase, { operacionId: id }),
+    getSesion(),
   ]);
+  const puedeDocs = sesion.perfil?.rol === "admin" || sesion.perfil?.rol === "operador";
 
   const activa = o.estado_comercial === "cerrada";
   const esFacturado = o.modalidad === "facturado";
@@ -351,7 +357,19 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
             </Card>
           )}
 
+          {/* Documentación */}
+          <Card title={`Documentación (${docs.length})`}>
+            <ListaDocumentos docs={docs} puedeBorrar={puedeDocs} />
+            {puedeDocs && (
+              <details className="mt-4 rounded-lg border border-borde p-3" open={docs.length === 0}>
+                <summary className="cursor-pointer text-sm font-medium text-marca">+ Adjuntar documentos</summary>
+                <div className="mt-3"><SubirDocumento operacionId={id} /></div>
+              </details>
+            )}
+          </Card>
+
           {/* Historial */}
+
           {(historial ?? []).length > 0 && (
             <Card title="Historial de cambios">
               <ul className="space-y-2 text-sm">
