@@ -9,19 +9,67 @@ import { editarTercero } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function Tercero({ params }: { params: Promise<{ id: string }> }) {
+const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+export default async function Tercero({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ anio?: string }> }) {
   const { id } = await params;
+  const { anio: anioParam } = await searchParams;
   const supabase = await createClient();
-  const [{ data: t }, { data: roles }, { data: ops }] = await Promise.all([
+  const [{ data: t }, { data: roles }, { data: ops }, { data: hist }, { data: marcasCat }] = await Promise.all([
     supabase.from("terceros").select("*").eq("id", id).maybeSingle(),
     supabase.from("tercero_roles").select("rol").eq("tercero_id", id),
     supabase
       .from("v_operaciones")
-      .select("id, numero, modalidad, fecha_cierre, vendedor, comprador, vendedor_id, bolsas_totales, bolsas_cargadas, estado_logistico, estado_comision, comision_neta_agrovia")
+      .select("id, numero, modalidad, fecha_cierre, vendedor, comprador, vendedor_id, comprador_id, bolsas_totales, bolsas_cargadas, estado_logistico, estado_comision, estado_comercial, comision_neta_agrovia, precio_compra, precio_venta, marca_id")
       .or(`vendedor_id.eq.${id},comprador_id.eq.${id},comisionista_id.eq.${id}`)
       .order("fecha_cierre", { ascending: false }),
+    supabase.from("historial_productores").select("anio, operaciones, bolsas, ultimo_precio, marcas").eq("tercero_id", id).order("anio", { ascending: false }),
+    supabase.from("marcas").select("id, nombre"),
   ]);
   if (!t) notFound();
+
+  // ---- Resumen por año: cuánto le compramos / cuánto nos compró ----
+  const activas = (ops ?? []).filter((o) => o.estado_comercial !== "cancelada" && o.fecha_cierre);
+  const marcaNombre = new Map((marcasCat ?? []).map((m) => [m.id, m.nombre]));
+  const anios = [...new Set([...activas.map((o) => Number(o.fecha_cierre!.slice(0, 4))), ...(hist ?? []).map((h) => h.anio)])].sort((a, b) => b - a);
+  const anioActual = Number(new Date().toISOString().slice(0, 4));
+  const anio = anioParam && anios.includes(Number(anioParam)) ? Number(anioParam) : anios.includes(anioActual) ? anioActual : (anios[0] ?? anioActual);
+
+  type Lado = { ops: number; bolsas: number; monto: number; ganancia: number; porMes: number[]; marcas: Map<string, number> };
+  const nuevo = (): Lado => ({ ops: 0, bolsas: 0, monto: 0, ganancia: 0, porMes: Array(12).fill(0), marcas: new Map() });
+  const resumen = (a: number) => {
+    const vende = nuevo(), compra = nuevo();
+    activas.filter((o) => Number(o.fecha_cierre!.slice(0, 4)) === a).forEach((o) => {
+      const lado = o.vendedor_id === id ? vende : o.comprador_id === id ? compra : null;
+      if (!lado) return;
+      const b = Number(o.bolsas_totales ?? 0);
+      const precio = Number((lado === vende ? o.precio_compra : o.precio_venta) ?? 0);
+      lado.ops++;
+      lado.bolsas += b;
+      lado.monto += b * precio;
+      lado.ganancia += Number(o.comision_neta_agrovia ?? 0);
+      lado.porMes[Number(o.fecha_cierre!.slice(5, 7)) - 1] += b;
+      const m = o.marca_id ? marcaNombre.get(o.marca_id) : null;
+      if (m) lado.marcas.set(m, (lado.marcas.get(m) ?? 0) + b);
+    });
+    return { vende, compra };
+  };
+  const r = resumen(anio);
+  const h = (hist ?? []).find((x) => x.anio === anio);
+  if (h && r.vende.ops === 0) {
+    r.vende.ops = h.operaciones;
+    r.vende.bolsas = h.bolsas;
+    (h.marcas ?? []).forEach((m: string) => r.vende.marcas.set(m, 0));
+  }
+  const porAnio = anios.map((a) => {
+    const x = resumen(a);
+    const hh = (hist ?? []).find((y) => y.anio === a);
+    return { anio: a, vendio: x.vende.bolsas || hh?.bolsas || 0, compro: x.compra.bolsas };
+  });
+  const lados = [
+    { titulo: `Te vendió (como productor)`, d: r.vende, precioLabel: "Precio promedio de compra" },
+    { titulo: `Te compró (como cliente)`, d: r.compra, precioLabel: "Precio promedio de venta" },
+  ].filter((x) => x.d.ops > 0);
 
   const pendiente = (ops ?? [])
     .filter((o) => o.estado_comision === "pendiente_cobro" || o.estado_comision === "esperando_carga")
@@ -38,6 +86,68 @@ export default async function Tercero({ params }: { params: Promise<{ id: string
           </span>
         }
       />
+      <Card
+        title={`Resumen ${anio}`}
+        className="mb-6"
+        actions={
+          anios.length > 1 ? (
+            <div className="flex flex-wrap gap-1">
+              {anios.map((a) => (
+                <Link key={a} href={`/terceros/${id}?anio=${a}`} className={`rounded-lg px-2.5 py-1 text-xs ${a === anio ? "bg-marca text-white" : "border border-borde hover:bg-fondo"}`}>{a}</Link>
+              ))}
+            </div>
+          ) : null
+        }
+      >
+        {lados.length === 0 ? (
+          <p className="text-sm text-texto-2">Sin operaciones en {anio}.</p>
+        ) : (
+          <div className="space-y-6">
+            {lados.map(({ titulo, d, precioLabel }) => (
+              <div key={titulo}>
+                <p className="mb-2 font-medium">{titulo}</p>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Bolsas</div><div className="text-xl font-semibold tabular-nums">{bolsas(d.bolsas)}</div><div className="text-xs text-texto-2">{d.ops} operaciones</div></div>
+                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Monto</div><div className="text-xl font-semibold tabular-nums">{d.monto ? $(d.monto) : "—"}</div></div>
+                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">{precioLabel}</div><div className="text-xl font-semibold tabular-nums">{d.bolsas && d.monto ? $(Math.round(d.monto / d.bolsas)) : "—"}</div></div>
+                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Ganancia AGROVIA</div><div className="text-xl font-semibold tabular-nums text-marca">{d.ganancia ? $(d.ganancia) : "—"}</div></div>
+                </div>
+                {d.porMes.some((x) => x > 0) && (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-xs tabular-nums">
+                      <thead><tr className="text-texto-2">{MESES.map((m) => <th key={m} className="px-1 py-1 text-right font-normal">{m}</th>)}</tr></thead>
+                      <tbody><tr>{d.porMes.map((x, i) => <td key={i} className={`px-1 py-1 text-right ${x ? "font-medium" : "text-texto-2"}`}>{x ? bolsas(x) : "·"}</td>)}</tr></tbody>
+                    </table>
+                  </div>
+                )}
+                {d.marcas.size > 0 && (
+                  <p className="mt-2 text-xs text-texto-2">
+                    Marcas: {[...d.marcas.entries()].sort((a, b) => b[1] - a[1]).map(([m, b]) => (b ? `${m} (${bolsas(b)})` : m)).join(" · ")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {porAnio.length > 1 && (
+          <div className="mt-6 border-t border-borde pt-4">
+            <p className="mb-2 text-sm font-medium">Año por año</p>
+            <table className="w-full max-w-md text-sm tabular-nums">
+              <thead><tr className="text-left text-xs text-texto-2"><th className="py-1 font-normal">Año</th><th className="py-1 text-right font-normal">Te vendió</th><th className="py-1 text-right font-normal">Te compró</th></tr></thead>
+              <tbody>
+                {porAnio.map((x) => (
+                  <tr key={x.anio} className="border-t border-borde">
+                    <td className="py-1">{x.anio}</td>
+                    <td className="py-1 text-right">{x.vendio ? bolsas(x.vendio) : "—"}</td>
+                    <td className="py-1 text-right">{x.compro ? bolsas(x.compro) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-xs text-texto-2">Los años anteriores a 2026 salen de las planillas (solo lo que te vendió).</p>
+          </div>
+        )}
+      </Card>
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title={`Operaciones (${ops?.length ?? 0})`} className="lg:col-span-3" actions={<span className="text-sm text-texto-2">Comisiones abiertas: {$(pendiente)}</span>}>
           <Table
@@ -68,7 +178,7 @@ export default async function Tercero({ params }: { params: Promise<{ id: string
               </tr>
             ))}
           </Table>
-          <p className="mt-4 text-xs text-texto-2">La cuenta corriente con saldos llega con la etapa de finanzas.</p>
+          <p className="mt-4 text-xs text-texto-2">Lo que te debe o le debés está en <Link href="/cuentas" className="text-marca hover:underline">Cuentas corrientes</Link>.</p>
         </Card>
         <Card title="Datos" className="lg:col-span-2">
           <ActionForm action={editarTercero.bind(null, id)} resetOnSuccess={false}>

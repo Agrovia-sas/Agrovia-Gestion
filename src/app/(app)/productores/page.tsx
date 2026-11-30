@@ -210,7 +210,7 @@ export default async function Productores({ searchParams }: { searchParams: Prom
               {x.notas && <p className="mt-3 rounded-lg bg-pendiente/10 px-3 py-2 text-sm">📝 {x.notas}</p>}
               <div className="mt-auto flex gap-3 pt-4 text-sm">
                 <Link href={`/operaciones/nueva?modalidad=menudeo&vendedor=${x.id}`} className="font-medium text-marca hover:underline">+ Comprarle</Link>
-                <Link href={`/terceros/${x.id}`} className="text-texto-2 hover:underline">Editar datos y notas</Link>
+                <Link href={`/terceros/${x.id}`} className="text-texto-2 hover:underline">Ver resumen y datos</Link>
               </div>
             </Card>
           );

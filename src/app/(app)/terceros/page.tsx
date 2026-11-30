@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Badge, ButtonLink, Card, PageHeader, Table, td, th, inputCls, btn } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
-import { ROLES_TERCERO } from "@/lib/format";
+import { ROLES_TERCERO, bolsas } from "@/lib/format";
 import type { Database } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
 type Rol = Database["public"]["Enums"]["tipo_rol_tercero"];
 
-export default async function Terceros({ searchParams }: { searchParams: Promise<{ rol?: string; q?: string }> }) {
-  const { rol, q } = await searchParams;
+export default async function Terceros({ searchParams }: { searchParams: Promise<{ rol?: string; q?: string; orden?: string }> }) {
+  const { rol, q, orden } = await searchParams;
   const supabase = await createClient();
 
   let query = supabase
@@ -34,6 +34,25 @@ export default async function Terceros({ searchParams }: { searchParams: Promise
   const rolesDe = new Map<string, string[]>();
   (todosRoles ?? []).forEach((r) => rolesDe.set(r.tercero_id, [...(rolesDe.get(r.tercero_id) ?? []), r.rol]));
 
+  // Bolsas del año: cuánto le compró / le vendió a AGROVIA cada uno
+  const anio = new Date().toISOString().slice(0, 4);
+  const { data: opsAnio } = await supabase
+    .from("v_operaciones")
+    .select("vendedor_id, comprador_id, bolsas_totales")
+    .neq("estado_comercial", "cancelada")
+    .gte("fecha_cierre", `${anio}-01-01`)
+    .lte("fecha_cierre", `${anio}-12-31`)
+    .limit(5000);
+  const compro = new Map<string, number>(), vendio = new Map<string, number>();
+  (opsAnio ?? []).forEach((o) => {
+    const b = Number(o.bolsas_totales ?? 0);
+    if (o.comprador_id) compro.set(o.comprador_id, (compro.get(o.comprador_id) ?? 0) + b);
+    if (o.vendedor_id) vendio.set(o.vendedor_id, (vendio.get(o.vendedor_id) ?? 0) + b);
+  });
+  const volumen = (id: string) => (rol === "productor" ? vendio.get(id) ?? 0 : rol === "comprador" ? compro.get(id) ?? 0 : (compro.get(id) ?? 0) + (vendio.get(id) ?? 0));
+  const lista = [...(data ?? [])];
+  if (orden === "volumen") lista.sort((a, b) => volumen(b.id) - volumen(a.id));
+
   const titulo = rol === "comprador" ? "Clientes" : rol === "productor" ? "Productores y proveedores" : "Terceros";
 
   return (
@@ -48,6 +67,9 @@ export default async function Terceros({ searchParams }: { searchParams: Promise
           {rol && <input type="hidden" name="rol" value={rol} />}
           <input name="q" defaultValue={q} placeholder="Buscar por nombre o CUIT" className={inputCls + " max-w-sm"} />
           <button className={btn("secondary")}>Buscar</button>
+          <Link href={`/terceros?${new URLSearchParams({ ...(rol ? { rol } : {}), ...(q ? { q } : {}), ...(orden === "volumen" ? {} : { orden: "volumen" }) })}`} className={"rounded-lg border border-borde px-3 py-1.5 text-sm " + (orden === "volumen" ? "bg-marca text-white" : "hover:bg-fondo")}>
+            Ordenar por bolsas {anio}
+          </Link>
           <div className="ml-auto flex flex-wrap gap-1 text-sm">
             {[["", "Todos"], ["comprador", "Clientes"], ["productor", "Productores"], ["transportista", "Transportistas"], ["comisionista", "Comisionistas"]].map(([v, l]) => (
               <Link key={v} href={v ? `/terceros?rol=${v}` : "/terceros"} className={"rounded-lg px-3 py-1.5 " + ((rol ?? "") === v ? "bg-marca text-white" : "hover:bg-fondo")}>
@@ -63,11 +85,12 @@ export default async function Terceros({ searchParams }: { searchParams: Promise
               <th className={th}>CUIT</th>
               <th className={th}>Roles</th>
               <th className={th}>Contacto</th>
+              <th className={th + " num"}>Bolsas {anio}</th>
             </tr>
           }
           empty={!data?.length ? "Todavía no hay terceros cargados." : undefined}
         >
-          {(data ?? []).map((t) => (
+          {lista.map((t) => (
             <tr key={t.id} className="hover:bg-fondo">
               <td className={td}>
                 <Link href={`/terceros/${t.id}`} className="font-medium text-marca hover:underline">{t.razon_social}</Link>
@@ -82,6 +105,11 @@ export default async function Terceros({ searchParams }: { searchParams: Promise
                 </div>
               </td>
               <td className={td + " text-texto-2"}>{[t.contacto, t.telefono].filter(Boolean).join(" · ") || "—"}</td>
+              <td className={td + " num text-xs"}>
+                {compro.get(t.id) ? <div>Compró {bolsas(compro.get(t.id))}</div> : null}
+                {vendio.get(t.id) ? <div>Vendió {bolsas(vendio.get(t.id))}</div> : null}
+                {!compro.get(t.id) && !vendio.get(t.id) && <span className="text-texto-2">—</span>}
+              </td>
             </tr>
           ))}
         </Table>
