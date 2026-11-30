@@ -84,7 +84,12 @@ export default async function Tesoreria({ params, searchParams }: { params: Prom
         actions={<BotonImprimir />}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Saldo actual" value={$(saldoActual)} tone="ok" />
+        <Stat
+          label={def.esCaja ? "Plata que debería haber en la caja" : "Saldo en el banco"}
+          value={$(saldoActual)}
+          tone="ok"
+          hint={cuenta.fecha_saldo_inicial ? "Saldo inicial + entradas − salidas" : "Solo suma lo cargado acá: falta el saldo inicial"}
+        />
         <Stat label={`Ingresos de ${NOMBRE_MES[Number(mm) - 1].toLowerCase()}`} value={$(ingresos)} tone="proceso" />
         <Stat label={`Egresos de ${NOMBRE_MES[Number(mm) - 1].toLowerCase()}`} value={$(egresos)} tone="pendiente" />
         {def.esCaja ? (
