@@ -173,6 +173,27 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
         </details>
       )}
 
+      {activa && (
+        <details className="-mt-3 mb-6 rounded-xl border border-vencido/30 bg-white">
+          <summary className="cursor-pointer px-5 py-3 font-semibold text-vencido">✕ Cancelar operación</summary>
+          <div className="border-t border-vencido/20 p-5">
+            {(o.bolsas_cargadas ?? 0) > 0 ? (
+              <p className="text-sm text-texto-2">
+                No se puede cancelar porque ya tiene {bolsas(o.bolsas_cargadas)} bolsas cargadas. Si cargaron de más o por error, borrá esas cargas primero
+                (en el cuadro Cargas) o reducí las bolsas con «Ampliar o reducir».
+              </p>
+            ) : (
+              <ActionForm action={cancelarOperacion.bind(null, id)} submit="Cancelar operación" variant="danger" confirm="¿Cancelar la operación? No se puede deshacer y el número no se reutiliza.">
+                <p className="text-sm text-texto-2">
+                  La operación queda tachada, sin comisión y sin deudas. El número no se vuelve a usar. Si tiene cobros o pagos registrados, primero hay que revertirlos.
+                </p>
+                <Field label="Motivo *"><input name="motivo" required placeholder="Ej.: el comprador no compró" className={inputCls + " max-w-md"} /></Field>
+              </ActionForm>
+            )}
+          </div>
+        </details>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {/* Cargas */}
@@ -383,13 +404,6 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
             </div>
           </Card>
 
-          {activa && (o.bolsas_cargadas ?? 0) === 0 && (
-            <Card title="Cancelar operación">
-              <ActionForm action={cancelarOperacion.bind(null, id)} submit="Cancelar operación" variant="danger" confirm="¿Cancelar la operación? No se puede deshacer y el número no se reutiliza.">
-                <Field label="Motivo *"><input name="motivo" required className={inputCls} /></Field>
-              </ActionForm>
-            </Card>
-          )}
         </div>
       </div>
     </>
