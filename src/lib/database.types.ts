@@ -1531,6 +1531,64 @@ export type Database = {
           },
         ]
       }
+      historial_productores: {
+        Row: {
+          anio: number
+          bolsas: number
+          id: string
+          marcas: string[]
+          operaciones: number
+          origen: string
+          tercero_id: string
+          ultima_fecha: string | null
+          ultimo_precio: number | null
+        }
+        Insert: {
+          anio: number
+          bolsas?: number
+          id?: string
+          marcas?: string[]
+          operaciones?: number
+          origen?: string
+          tercero_id: string
+          ultima_fecha?: string | null
+          ultimo_precio?: number | null
+        }
+        Update: {
+          anio?: number
+          bolsas?: number
+          id?: string
+          marcas?: string[]
+          operaciones?: number
+          origen?: string
+          tercero_id?: string
+          ultima_fecha?: string | null
+          ultimo_precio?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historial_productores_tercero_id_fkey"
+            columns: ["tercero_id"]
+            isOneToOne: false
+            referencedRelation: "terceros"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historial_productores_tercero_id_fkey"
+            columns: ["tercero_id"]
+            isOneToOne: false
+            referencedRelation: "v_cuentas_corrientes"
+            referencedColumns: ["tercero_id"]
+          },
+          {
+            foreignKeyName: "historial_productores_tercero_id_fkey"
+            columns: ["tercero_id"]
+            isOneToOne: false
+            referencedRelation: "v_custodia_saldos"
+            referencedColumns: ["dueno_id"]
+          },
+        ]
+      }
       ingenios: {
         Row: {
           activo: boolean

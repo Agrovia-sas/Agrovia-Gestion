@@ -26,7 +26,7 @@ export default async function Productores({ searchParams }: { searchParams: Prom
   const anio = hoy().slice(0, 4);
   const supabase = await createClient();
 
-  const [{ data: roles }, { data: ops }, c] = await Promise.all([
+  const [{ data: roles }, { data: ops }, c, { data: historial }] = await Promise.all([
     supabase.from("tercero_roles").select("tercero_id").in("rol", ["productor", "proveedor"]),
     supabase
       .from("operaciones")
@@ -35,6 +35,7 @@ export default async function Productores({ searchParams }: { searchParams: Prom
       .order("fecha_cierre", { ascending: false })
       .limit(5000),
     cargarCatalogos(supabase),
+    supabase.from("historial_productores").select("tercero_id, anio, operaciones, bolsas, ultima_fecha, ultimo_precio, marcas").order("anio", { ascending: false }),
   ]);
   const ids = [...new Set((roles ?? []).map((r) => r.tercero_id))];
   const { data: terceros } = ids.length
@@ -48,14 +49,25 @@ export default async function Productores({ searchParams }: { searchParams: Prom
     id: string; nombre: string; sub: string | null; contacto: string | null; telefono: string | null; email: string | null; notas: string | null;
     ultima: { id: string; numero: string; fecha: string; precio: number } | null;
     bolsasAnio: number; opsAnio: number; bolsasTotal: number; marcas: Map<string, number>; lugares: Set<string>;
+    historia: { anio: number; operaciones: number; bolsas: number; fecha: string | null; precio: number | null }[];
+    marcasHist: Set<string>;
+    ultimaHist: { anio: number; fecha: string | null; precio: number | null } | null;
   };
   const fichas = new Map<string, Ficha>();
   (terceros ?? []).forEach((t) =>
     fichas.set(t.id, {
       id: t.id, nombre: t.razon_social, sub: t.nombre_comercial, contacto: t.contacto, telefono: t.telefono, email: t.email, notas: t.observaciones,
       ultima: null, bolsasAnio: 0, opsAnio: 0, bolsasTotal: 0, marcas: new Map(), lugares: new Set(),
+      historia: [], marcasHist: new Set(), ultimaHist: null,
     }),
   );
+  (historial ?? []).forEach((h) => {
+    const x = fichas.get(h.tercero_id);
+    if (!x) return;
+    x.historia.push({ anio: h.anio, operaciones: h.operaciones, bolsas: h.bolsas, fecha: h.ultima_fecha, precio: h.ultimo_precio === null ? null : Number(h.ultimo_precio) });
+    (h.marcas ?? []).forEach((m: string) => x.marcasHist.add(m));
+    if (!x.ultimaHist || h.anio > x.ultimaHist.anio) x.ultimaHist = { anio: h.anio, fecha: h.ultima_fecha, precio: h.ultimo_precio === null ? null : Number(h.ultimo_precio) };
+  });
   (ops ?? []).forEach((o) => {
     const x = fichas.get(o.vendedor_id);
     if (!x || o.bolsas_en_custodia) return; // las de custodia no son compras
@@ -76,11 +88,16 @@ export default async function Productores({ searchParams }: { searchParams: Prom
     const q = f.q.toLowerCase();
     lista = lista.filter((x) => x.nombre.toLowerCase().includes(q) || (x.sub ?? "").toLowerCase().includes(q) || (x.contacto ?? "").toLowerCase().includes(q));
   }
-  if (f.marca) lista = lista.filter((x) => x.marcas.has(f.marca!));
+  if (f.marca) {
+    const nom = (marcaNombre.get(f.marca) ?? "").toLowerCase();
+    lista = lista.filter((x) => x.marcas.has(f.marca!) || [...x.marcasHist].some((m) => m.toLowerCase() === nom));
+  }
+  // Fecha de la última compra conocida (sistema o planillas viejas)
+  const ultimaConocida = (x: Ficha) => x.ultima?.fecha ?? x.ultimaHist?.fecha ?? (x.ultimaHist ? `${x.ultimaHist.anio}-01-01` : "");
   lista.sort((a, b) =>
     orden === "nombre" ? a.nombre.localeCompare(b.nombre)
     : orden === "volumen" ? b.bolsasAnio - a.bolsasAnio || b.bolsasTotal - a.bolsasTotal
-    : (b.ultima?.fecha ?? "").localeCompare(a.ultima?.fecha ?? ""),
+    : ultimaConocida(b).localeCompare(ultimaConocida(a)),
   );
 
   const link = (cambios: Record<string, string | undefined>) => {
@@ -118,7 +135,7 @@ export default async function Productores({ searchParams }: { searchParams: Prom
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {lista.map((x) => {
           const wa = whatsapp(x.telefono);
-          const marcas = [...x.marcas.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => marcaNombre.get(id)).filter(Boolean);
+          const marcas = [...new Set([...[...x.marcas.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => marcaNombre.get(id)).filter(Boolean), ...x.marcasHist])];
           const dias = x.ultima ? diasDesde(x.ultima.fecha) : null;
           return (
             <Card key={x.id} className="flex flex-col">
@@ -161,6 +178,12 @@ export default async function Productores({ searchParams }: { searchParams: Prom
                         <Link href={`/operaciones/${x.ultima.id}`} className="text-marca hover:underline">{x.ultima.numero}</Link> · {fecha(x.ultima.fecha)}
                         <span className="text-texto-2"> (hace {dias} días)</span> · <strong className="tabular-nums">{$(x.ultima.precio)}</strong>
                       </>
+                    ) : x.ultimaHist ? (
+                      <>
+                        {x.ultimaHist.fecha ? fecha(x.ultimaHist.fecha) : `en ${x.ultimaHist.anio}`}
+                        {x.ultimaHist.precio ? <> · <strong className="tabular-nums">{$(x.ultimaHist.precio)}</strong></> : null}
+                        <span className="text-texto-2"> (planilla {x.ultimaHist.anio})</span>
+                      </>
                     ) : (
                       "Todavía no le compraste"
                     )}
@@ -170,6 +193,18 @@ export default async function Productores({ searchParams }: { searchParams: Prom
                   <dt className="w-24 shrink-0 text-texto-2">En {anio}</dt>
                   <dd className="tabular-nums">{x.opsAnio ? `${x.opsAnio} operaciones · ${bolsas(x.bolsasAnio)} bolsas` : "—"}</dd>
                 </div>
+                {x.historia.length > 0 && (
+                  <div className="flex gap-2">
+                    <dt className="w-24 shrink-0 text-texto-2">Años anteriores</dt>
+                    <dd className="tabular-nums">
+                      {x.historia.map((h) => (
+                        <span key={h.anio} className="block">
+                          {h.anio}: {h.operaciones} op. · {bolsas(h.bolsas)} bolsas
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               {x.notas && <p className="mt-3 rounded-lg bg-pendiente/10 px-3 py-2 text-sm">📝 {x.notas}</p>}
