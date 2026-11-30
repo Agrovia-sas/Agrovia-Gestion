@@ -9,8 +9,8 @@ import { CamposOperacion } from "./form";
 
 export const dynamic = "force-dynamic";
 
-export default async function NuevaOperacion({ searchParams }: { searchParams: Promise<{ modalidad?: string }> }) {
-  const { modalidad } = await searchParams;
+export default async function NuevaOperacion({ searchParams }: { searchParams: Promise<{ modalidad?: string; vendedor?: string }> }) {
+  const { modalidad, vendedor } = await searchParams;
   const inicial = modalidad === "menudeo" || modalidad === "compraventa" ? modalidad : "facturado";
   const supabase = await createClient();
   const c = await cargarCatalogos(supabase);
@@ -28,7 +28,7 @@ export default async function NuevaOperacion({ searchParams }: { searchParams: P
       />
       <Card className="max-w-5xl">
         <ActionForm action={crearOperacion} submit="Cerrar operación" resetOnSuccess={false}>
-          <CamposOperacion hoy={hoy()} c={c} modalidadInicial={inicial} />
+          <CamposOperacion hoy={hoy()} c={c} modalidadInicial={inicial} vendedorInicial={vendedor} />
         </ActionForm>
       </Card>
     </>

@@ -14,10 +14,10 @@ function num(s: string) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function Terceros({ name, principales, todos, etiqueta, requerido }: { name: string; principales: T[]; todos: T[]; etiqueta: string; requerido?: boolean }) {
+function Terceros({ name, principales, todos, etiqueta, requerido, valor }: { name: string; principales: T[]; todos: T[]; etiqueta: string; requerido?: boolean; valor?: string }) {
   const ids = new Set(principales.map((p) => p.id));
   return (
-    <select name={name} required={requerido} defaultValue="" className={inputCls}>
+    <select name={name} required={requerido} defaultValue={valor ?? ""} className={inputCls}>
       <option value="">—</option>
       {principales.length > 0 && (
         <optgroup label={etiqueta}>
@@ -35,9 +35,11 @@ export function CamposOperacion({
   hoy,
   c,
   modalidadInicial = "facturado",
+  vendedorInicial,
 }: {
   hoy: string;
   modalidadInicial?: string;
+  vendedorInicial?: string;
   c: {
     terceros: T[];
     productores: T[];
@@ -81,7 +83,7 @@ export function CamposOperacion({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Vendedor *">
-          <Terceros name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" requerido />
+          <Terceros name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" requerido valor={vendedorInicial} />
         </Field>
         <Field label={modalidad === "facturado" ? "Comprador *" : "Comprador"} hint={modalidad !== "facturado" ? "Vacío si todavía no se vendió" : undefined}>
           <Terceros name="comprador_id" principales={c.compradores} todos={c.terceros} etiqueta="Clientes" requerido={modalidad === "facturado"} />

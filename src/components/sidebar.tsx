@@ -15,7 +15,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
       { href: "/", label: "Panel general", icon: "▦" },
       { href: "/operaciones", label: "Operaciones", icon: "⇄" },
       { href: "/terceros?rol=comprador", label: "Clientes", icon: "◉" },
-      { href: "/terceros?rol=productor", label: "Productores y proveedores", icon: "◎" },
+      { href: "/productores", label: "Productores", icon: "◎" },
       { href: "/cargas", label: "Stock y cargas", icon: "▤" },
       { href: "/custodia", label: "Bolsas en custodia", icon: "⌂" },
       { href: "/comisiones", label: "Comisiones", icon: "%" },
