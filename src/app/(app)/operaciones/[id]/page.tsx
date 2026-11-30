@@ -49,10 +49,35 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
     supabase.from("auditoria").select("id, tabla, accion, fecha, valor_anterior, valor_nuevo").or(`registro_id.eq.${id},registro_id.eq.${o.comision_id}`).order("fecha", { ascending: false }).limit(30),
     o.marca_id ? supabase.from("marcas").select("nombre").eq("id", o.marca_id).maybeSingle() : Promise.resolve({ data: null }),
     cargarCatalogos(supabase),
-    supabase.from("v_obligaciones").select("id, sentido, tipo, importe, aplicado, pendiente, tercero:terceros(razon_social)").eq("operacion_id", id).neq("tipo", "comision").order("sentido"),
+    supabase.from("v_obligaciones").select("id, sentido, tipo, importe, aplicado, pendiente, tercero:terceros(razon_social)").eq("operacion_id", id).order("sentido"),
     cargarDocumentos(supabase, { operacionId: id }),
     getSesion(),
   ]);
+  // Detalle de cómo se cobró y pagó cada parte de la operación
+  const oblIds = (cuentas ?? []).map((b) => b.id!);
+  const { data: apls } = oblIds.length
+    ? await supabase
+        .from("aplicaciones")
+        .select("id, obligacion_id, origen, importe, iva_facturado, fecha, nota, factura_numero, retencion_tipo, movimiento:movimientos(fecha, medio, concepto, cuenta:cuentas_tesoreria(nombre)), cheque:cheques(numero, banco, tipo, fecha_pago)")
+        .in("obligacion_id", oblIds)
+        .eq("anulada", false)
+        .order("fecha")
+    : { data: [] };
+  const aplsPor = new Map<string, NonNullable<typeof apls>>();
+  (apls ?? []).forEach((a) => aplsPor.set(a.obligacion_id, [...(aplsPor.get(a.obligacion_id) ?? []), a]));
+  const MEDIO: Record<string, string> = { efectivo: "Efectivo", transferencia: "Transferencia", cheque: "Cheque", echeq: "eCheq", debito_automatico: "Débito automático", tarjeta: "Tarjeta", otro: "Otro" };
+  const comoSePago = (a: NonNullable<typeof apls>[number]) => {
+    if (a.origen === "movimiento" && a.movimiento) {
+      const m = a.movimiento;
+      return `${MEDIO[m.medio] ?? m.medio} · ${m.cuenta?.nombre ?? ""}${m.concepto && !["Cobro", "Pago"].includes(m.concepto) ? ` · ${m.concepto}` : ""}`;
+    }
+    if (a.origen === "cheque" && a.cheque) return `${a.cheque.tipo === "echeq" ? "eCheq" : "Cheque"} N° ${a.cheque.numero}${a.cheque.banco ? ` (${a.cheque.banco})` : ""} · vence ${fecha(a.cheque.fecha_pago)}`;
+    if (a.origen === "previo") return a.nota ?? "Por fuera del sistema";
+    if (a.origen === "retencion") return `Retención ${a.retencion_tipo ?? ""}`;
+    if (a.origen === "anticipo") return "Con un anticipo";
+    if (a.origen === "compensacion") return "Compensado con otra deuda";
+    return a.origen;
+  };
   const puedeDocs = sesion.perfil?.rol === "admin" || sesion.perfil?.rol === "operador";
   const faltanDocs = o.estado_comercial === "cancelada" ? [] : docsFaltantes(o.modalidad!, o.fecha_cierre, docs.map((d) => d.tipo));
 
@@ -405,14 +430,42 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
           {(cuentas ?? []).length > 0 && (
             <Card title="Cobros y pagos de esta operación">
               <div className="space-y-4 text-sm">
-                {(cuentas ?? []).map((b) => (
-                  <dl key={b.id} className="space-y-1">
-                    <p className="font-medium">{b.sentido === "cobrar" ? "Te debe" : "Le debés a"} {b.tercero?.razon_social}</p>
-                    <div className="flex justify-between"><dt className="text-texto-2">Total</dt><dd className="tabular-nums">{$(b.importe)}</dd></div>
-                    <div className="flex justify-between"><dt className="text-texto-2">{b.sentido === "cobrar" ? "Cobrado" : "Pagado"}</dt><dd className="tabular-nums">{$(b.aplicado)}</dd></div>
-                    <div className="flex justify-between border-t border-borde pt-1"><dt>Saldo</dt><dd className={`font-semibold tabular-nums ${Number(b.pendiente) > 0 ? "text-pendiente" : "text-ok"}`}>{Number(b.pendiente) > 0 ? $(b.pendiente) : "Saldado"}</dd></div>
-                  </dl>
-                ))}
+                {(cuentas ?? []).map((b) => {
+                  const lista = aplsPor.get(b.id!) ?? [];
+                  const esCom = b.tipo === "comision";
+                  return (
+                    <dl key={b.id} className="space-y-1">
+                      <p className="font-medium">
+                        {esCom ? "Comisión que te debe" : b.sentido === "cobrar" ? "Te debe" : "Le debés a"} {b.tercero?.razon_social}
+                      </p>
+                      <div className="flex justify-between"><dt className="text-texto-2">Total</dt><dd className="tabular-nums">{$(b.importe)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-texto-2">{b.sentido === "cobrar" ? "Cobrado" : "Pagado"}</dt><dd className="tabular-nums">{$(b.aplicado)}</dd></div>
+                      <div className="flex justify-between border-t border-borde pt-1"><dt>Saldo</dt><dd className={`font-semibold tabular-nums ${Number(b.pendiente) > 0 ? "text-pendiente" : "text-ok"}`}>{Number(b.pendiente) > 0 ? $(b.pendiente) : "Saldado"}</dd></div>
+                      {lista.length > 0 && (
+                        <details className="pt-1">
+                          <summary className="cursor-pointer text-xs font-medium text-marca">
+                            {b.sentido === "cobrar" ? "Ver cobros realizados" : "Ver pagos realizados"} ({lista.length})
+                          </summary>
+                          <ul className="mt-2 space-y-1.5">
+                            {lista.map((a) => (
+                              <li key={a.id} className="rounded bg-fondo px-2.5 py-1.5 text-xs">
+                                <div className="flex justify-between gap-2">
+                                  <span className="font-medium">{fecha(a.movimiento?.fecha ?? a.fecha)}</span>
+                                  <span className="font-medium tabular-nums">{$(Number(a.importe) + Number(a.iva_facturado))}</span>
+                                </div>
+                                <div className="text-texto-2">
+                                  {comoSePago(a)}
+                                  {Number(a.iva_facturado) > 0 && <> · incluye IVA {$(a.iva_facturado)}</>}
+                                  {a.factura_numero && <> · Factura {a.factura_numero}</>}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </dl>
+                  );
+                })}
               </div>
             </Card>
           )}
