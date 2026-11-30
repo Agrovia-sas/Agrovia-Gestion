@@ -33,7 +33,7 @@ export default async function Documentos({ searchParams }: { searchParams: Promi
       <Card title={`Operaciones sin factura o LP (${sinDocs.length})`}>
         {sinDocs.length === 0 ? (
           <p className="text-sm text-texto-2">
-            Todo en orden. Se controlan las operaciones Facturado (factura de comisión) y Compra-venta (LP y factura de venta) cerradas desde el {fecha(CONTROL_DOCS_DESDE)}.
+            Todo en orden. Se controlan las operaciones Facturado (LP o FC del productor + factura de comisión) y Compra-venta (LP o FC de compra + factura de venta) cerradas desde el {fecha(CONTROL_DOCS_DESDE)}.
           </p>
         ) : (
           <ListaOpsSinDocs ops={sinDocs} />

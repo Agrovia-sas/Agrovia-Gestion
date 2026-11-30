@@ -17,7 +17,7 @@ export function SubirDocumento({ operacionId, operaciones }: { operacionId?: str
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [op, setOp] = useState(operacionId ?? "");
-  const [tipo, setTipo] = useState("factura");
+  const [tipo, setTipo] = useState("liquido_producto");
   const [notas, setNotas] = useState("");
   const [estado, setEstado] = useState<{ ok?: string; error?: string; subiendo?: string }>({});
 

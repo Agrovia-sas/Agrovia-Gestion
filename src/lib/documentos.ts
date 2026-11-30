@@ -1,6 +1,8 @@
 export const TIPO_DOCUMENTO: Record<string, string> = {
-  factura: "Factura",
-  liquido_producto: "Líquido producto",
+  liquido_producto: "Líquido producto (LP)",
+  factura: "Factura de venta (FC)",
+  factura_compra: "Factura de compra (FC)",
+  factura_comision: "Factura de comisión AGROVIA",
   remito: "Remito",
   orden_retiro: "Orden de retiro",
   carta_porte: "Carta de porte",
@@ -25,12 +27,16 @@ export const BUCKET = "documentos";
 /** Desde cuándo se controla que cada operación tenga su documentación. */
 export const CONTROL_DOCS_DESDE = "2027-01-01";
 
-/** Qué documentos tiene que tener cada operación según su modalidad. */
-export const DOCS_REQUERIDOS: Record<string, { tipo: string; label: string }[]> = {
-  facturado: [{ tipo: "factura", label: "Factura de comisión" }],
+/** Qué documentos tiene que tener cada operación según su modalidad.
+ *  Cada requisito se cumple con cualquiera de los tipos que lista. */
+export const DOCS_REQUERIDOS: Record<string, { tipos: string[]; label: string }[]> = {
+  facturado: [
+    { tipos: ["liquido_producto", "factura"], label: "LP o FC del productor" },
+    { tipos: ["factura_comision"], label: "Factura de comisión" },
+  ],
   compraventa: [
-    { tipo: "liquido_producto", label: "LP / factura de compra" },
-    { tipo: "factura", label: "Factura de venta" },
+    { tipos: ["liquido_producto", "factura_compra"], label: "LP o FC de compra" },
+    { tipos: ["factura"], label: "Factura de venta" },
   ],
   menudeo: [],
 };
@@ -38,5 +44,5 @@ export const DOCS_REQUERIDOS: Record<string, { tipo: string; label: string }[]> 
 export function docsFaltantes(modalidad: string, fechaCierre: string | null, tipos: Iterable<string>): string[] {
   if (!fechaCierre || fechaCierre < CONTROL_DOCS_DESDE) return [];
   const tiene = new Set(tipos);
-  return (DOCS_REQUERIDOS[modalidad] ?? []).filter((r) => !tiene.has(r.tipo)).map((r) => r.label);
+  return (DOCS_REQUERIDOS[modalidad] ?? []).filter((r) => !r.tipos.some((t) => tiene.has(t))).map((r) => r.label);
 }
