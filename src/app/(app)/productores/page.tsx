@@ -35,7 +35,7 @@ export default async function Productores({ searchParams }: { searchParams: Prom
       .order("fecha_cierre", { ascending: false })
       .limit(5000),
     cargarCatalogos(supabase),
-    supabase.from("historial_productores").select("tercero_id, anio, operaciones, bolsas, ultima_fecha, ultimo_precio, marcas").order("anio", { ascending: false }),
+    supabase.from("historial_productores").select("tercero_id, anio, operaciones, bolsas, ultima_fecha, ultimo_precio, marcas").eq("lado", "vendio").order("anio", { ascending: false }),
   ]);
   const ids = [...new Set((roles ?? []).map((r) => r.tercero_id))];
   const { data: terceros } = ids.length

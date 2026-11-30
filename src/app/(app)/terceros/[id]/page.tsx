@@ -23,7 +23,7 @@ export default async function Tercero({ params, searchParams }: { params: Promis
       .select("id, numero, modalidad, fecha_cierre, vendedor, comprador, vendedor_id, comprador_id, bolsas_totales, bolsas_cargadas, estado_logistico, estado_comision, estado_comercial, comision_neta_agrovia, precio_compra, precio_venta, marca_id")
       .or(`vendedor_id.eq.${id},comprador_id.eq.${id},comisionista_id.eq.${id}`)
       .order("fecha_cierre", { ascending: false }),
-    supabase.from("historial_productores").select("anio, operaciones, bolsas, ultimo_precio, marcas").eq("tercero_id", id).order("anio", { ascending: false }),
+    supabase.from("historial_productores").select("anio, lado, operaciones, bolsas, monto, ultimo_precio, marcas").eq("tercero_id", id).order("anio", { ascending: false }),
     supabase.from("marcas").select("id, nombre"),
   ]);
   if (!t) notFound();
@@ -55,16 +55,20 @@ export default async function Tercero({ params, searchParams }: { params: Promis
     return { vende, compra };
   };
   const r = resumen(anio);
-  const h = (hist ?? []).find((x) => x.anio === anio);
-  if (h && r.vende.ops === 0) {
-    r.vende.ops = h.operaciones;
-    r.vende.bolsas = h.bolsas;
-    (h.marcas ?? []).forEach((m: string) => r.vende.marcas.set(m, 0));
-  }
+  // Años anteriores al sistema: salen del resumen de las planillas
+  (hist ?? []).filter((x) => x.anio === anio).forEach((h) => {
+    const lado = h.lado === "compro" ? r.compra : r.vende;
+    if (lado.ops > 0) return;
+    lado.ops = h.operaciones;
+    lado.bolsas = h.bolsas;
+    lado.monto = Number(h.monto ?? 0);
+    (h.marcas ?? []).forEach((m: string) => lado.marcas.set(m, 0));
+  });
   const porAnio = anios.map((a) => {
     const x = resumen(a);
-    const hh = (hist ?? []).find((y) => y.anio === a);
-    return { anio: a, vendio: x.vende.bolsas || hh?.bolsas || 0, compro: x.compra.bolsas };
+    const hv = (hist ?? []).find((y) => y.anio === a && y.lado !== "compro");
+    const hc = (hist ?? []).find((y) => y.anio === a && y.lado === "compro");
+    return { anio: a, vendio: x.vende.bolsas || hv?.bolsas || 0, compro: x.compra.bolsas || hc?.bolsas || 0 };
   });
   const lados = [
     { titulo: `Te vendió (como productor)`, d: r.vende, precioLabel: "Precio promedio de compra" },
@@ -144,7 +148,7 @@ export default async function Tercero({ params, searchParams }: { params: Promis
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-xs text-texto-2">Los años anteriores a 2026 salen de las planillas (solo lo que te vendió).</p>
+            <p className="mt-1 text-xs text-texto-2">Los años anteriores a 2026 salen de las planillas.</p>
           </div>
         )}
       </Card>

@@ -1539,7 +1539,9 @@ export type Database = {
           anio: number
           bolsas: number
           id: string
+          lado: string
           marcas: string[]
+          monto: number | null
           operaciones: number
           origen: string
           tercero_id: string
@@ -1550,7 +1552,9 @@ export type Database = {
           anio: number
           bolsas?: number
           id?: string
+          lado?: string
           marcas?: string[]
+          monto?: number | null
           operaciones?: number
           origen?: string
           tercero_id: string
@@ -1561,7 +1565,9 @@ export type Database = {
           anio?: number
           bolsas?: number
           id?: string
+          lado?: string
           marcas?: string[]
+          monto?: number | null
           operaciones?: number
           origen?: string
           tercero_id?: string
