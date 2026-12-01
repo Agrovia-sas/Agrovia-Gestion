@@ -80,12 +80,19 @@ export default async function Panel() {
   });
   const mesesConDatos = porMes.filter((m) => m.ops > 0);
   const totalBolsasAnio = opsAnio.reduce((s, o) => s + (o.bolsas_totales ?? 0), 0);
+  const bolsasMod = (m: string) => opsAnio.filter((o) => o.modalidad === m).reduce((s, o) => s + (o.bolsas_totales ?? 0), 0);
 
   return (
     <>
       <PageHeader title="Panel general" subtitle="Lo comercial al día. Los números de Galicia y Caja se suman en la etapa de finanzas." />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Stat
+          label={`Bolsas ${anio}`}
+          value={bolsas(totalBolsasAnio)}
+          hint={`Facturado ${bolsas(bolsasMod("facturado"))} · Menudeo ${bolsas(bolsasMod("menudeo"))} · Compra-venta ${bolsas(bolsasMod("compraventa"))}`}
+          href="/#ganancias"
+        />
         <Stat
           label={`Ganancia ${anio}`}
           value={$(gananciaAnio)}
