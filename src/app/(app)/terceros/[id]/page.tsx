@@ -15,7 +15,7 @@ export default async function Tercero({ params, searchParams }: { params: Promis
   const { id } = await params;
   const { anio: anioParam } = await searchParams;
   const supabase = await createClient();
-  const [{ data: t }, { data: roles }, { data: ops }, { data: hist }, { data: marcasCat }] = await Promise.all([
+  const [{ data: t }, { data: roles }, { data: ops }, { data: hist }, { data: marcasCat }, { data: deudas }] = await Promise.all([
     supabase.from("terceros").select("*").eq("id", id).maybeSingle(),
     supabase.from("tercero_roles").select("rol").eq("tercero_id", id),
     supabase
@@ -25,8 +25,17 @@ export default async function Tercero({ params, searchParams }: { params: Promis
       .order("fecha_cierre", { ascending: false }),
     supabase.from("historial_productores").select("anio, lado, operaciones, bolsas, monto, ultimo_precio, marcas").eq("tercero_id", id).order("anio", { ascending: false }),
     supabase.from("marcas").select("id, nombre"),
+    supabase
+      .from("v_obligaciones")
+      .select("id, sentido, tipo, concepto, pendiente, exigible, operacion_id, operacion:operaciones(numero)")
+      .eq("tercero_id", id)
+      .gt("pendiente", 0)
+      .order("fecha"),
   ]);
   if (!t) notFound();
+  const teDebe = (deudas ?? []).filter((d) => d.sentido === "cobrar");
+  const leDebes = (deudas ?? []).filter((d) => d.sentido === "pagar");
+  const suma = (l: typeof teDebe) => l.reduce((s, d) => s + Number(d.pendiente ?? 0), 0);
 
   // ---- Resumen por año: cuánto le compramos / cuánto nos compró ----
   const activas = (ops ?? []).filter((o) => o.estado_comercial !== "cancelada" && o.fecha_cierre);
@@ -90,6 +99,41 @@ export default async function Tercero({ params, searchParams }: { params: Promis
           </span>
         }
       />
+      {(teDebe.length > 0 || leDebes.length > 0) && (
+        <Card title="Cuenta corriente" className="mb-6" actions={<Link href="/cuentas" className="text-sm text-marca hover:underline">Ver todas</Link>}>
+          <div className="grid gap-6 sm:grid-cols-2">
+            {[
+              { titulo: "Te debe", lista: teDebe, color: "text-marca", accion: "cobro", boton: "Cobrar" },
+              { titulo: "Le debés", lista: leDebes, color: "text-[#9a7210]", accion: "pago", boton: "Pagar" },
+            ]
+              .filter((x) => x.lista.length > 0)
+              .map((x) => (
+                <div key={x.titulo}>
+                  <div className="flex items-baseline justify-between">
+                    <p className="font-medium">{x.titulo}</p>
+                    <p className={`text-xl font-semibold tabular-nums ${x.color}`}>{$(suma(x.lista))}</p>
+                  </div>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {x.lista.map((d) => (
+                      <li key={d.id} className="flex justify-between gap-2">
+                        <span className="text-texto-2">
+                          {d.operacion_id ? <Link href={`/operaciones/${d.operacion_id}`} className="font-medium text-texto hover:underline">{d.operacion?.numero}</Link> : null}{" "}
+                          · {d.tipo === "comision" ? "Comisión" : d.concepto}
+                          {!d.exigible && " (falta cargar)"}
+                        </span>
+                        <span className="tabular-nums">{$(d.pendiente)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-2 flex gap-2 text-xs">
+                    <Link href={`/tesoreria/caja?accion=${x.accion}&tercero=${id}`} className="rounded-lg bg-marca px-2.5 py-1 text-white hover:bg-marca-medio">{x.boton} en Caja</Link>
+                    <Link href={`/tesoreria/galicia?accion=${x.accion}&tercero=${id}`} className="rounded-lg border border-borde px-2.5 py-1 hover:bg-fondo">en Galicia</Link>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
       <Card
         title={`Resumen ${anio}`}
         className="mb-6"
