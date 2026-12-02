@@ -70,7 +70,11 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
                       {col.estado === "cobrada" && o.fecha_cobro && <p className="mt-1 text-xs text-texto-2">Cobrada el {fecha(o.fecha_cobro)}</p>}
                       <div className="mt-1 flex gap-1">
                         {o.cobro_anticipado && <Badge tone="pendiente">Anticipada</Badge>}
-                        {o.cobro_parcial && <Badge tone="pendiente">Parcial: {$(o.importe_cobrado)}</Badge>}
+                        {o.cobro_parcial && (
+                          <Badge tone="pendiente">
+                            Cobrado {$(o.importe_cobrado)} · falta {$(Math.max(0, Number(o.comision_bruta ?? 0) - Number(o.importe_cobrado ?? 0)))}
+                          </Badge>
+                        )}
                       </div>
                     </Link>
                   </li>
