@@ -1,3 +1,4 @@
+import { SelectUbicacion } from "@/components/select-ubicacion";
 import { cargarDocumentos } from "@/lib/documentos-server";
 import { docsFaltantes } from "@/lib/documentos";
 import { ListaDocumentos } from "@/components/lista-documentos";
@@ -164,10 +165,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                   </select>
                 </Field>
                 <Field label="Dónde está la mercadería">
-                  <select name="ubicacion" defaultValue={ubicacionActual} className={inputCls}>
-                    <option value="">—</option>
-                    {c.ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-                  </select>
+                  <SelectUbicacion opciones={c.ubicaciones} defaultValue={ubicacionActual} />
                 </Field>
                 <Field label="Producto">
                   <select name="producto_id" defaultValue={o.producto_id ?? ""} className={inputCls}>
@@ -269,10 +267,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                             <Field label="Fecha"><input type="date" name="fecha" defaultValue={cg.fecha} className={inputCls} /></Field>
                             <Field label="Bolsas *"><input name="bolsas" inputMode="numeric" required defaultValue={cg.bolsas} className={inputCls} /></Field>
                             <Field label="Carga desde">
-                              <select name="ubicacion" defaultValue={cg.ingenio_id ? `ingenio:${cg.ingenio_id}` : cg.deposito_id ? `deposito:${cg.deposito_id}` : ""} className={inputCls}>
-                                <option value="">—</option>
-                                {c.ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-                              </select>
+                              <SelectUbicacion opciones={c.ubicaciones} defaultValue={cg.ingenio_id ? `ingenio:${cg.ingenio_id}` : cg.deposito_id ? `deposito:${cg.deposito_id}` : ""} />
                             </Field>
                             <Field label="Transportista">
                               <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" defaultValue={cg.transportista_id} />
@@ -302,10 +297,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                       <input name="bolsas" inputMode="numeric" required defaultValue={Math.min(o.bolsas_pendientes ?? 0, 600)} className={inputCls} />
                     </Field>
                     <Field label="Carga desde">
-                      <select name="ubicacion" defaultValue={ubicacionActual} className={inputCls}>
-                        <option value="">—</option>
-                        {c.ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-                      </select>
+                      <SelectUbicacion opciones={c.ubicaciones} defaultValue={ubicacionActual} />
                     </Field>
                     <Field label="Transportista">
                       <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" />

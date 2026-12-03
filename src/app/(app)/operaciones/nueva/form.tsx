@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectUbicacion } from "@/components/select-ubicacion";
 import { useState } from "react";
 import { Field, inputCls } from "@/components/ui";
 import { $ } from "@/lib/format";
@@ -101,10 +102,7 @@ export function CamposOperacion({
           </select>
         </Field>
         <Field label="Dónde está la mercadería">
-          <select name="ubicacion" defaultValue="" className={inputCls}>
-            <option value="">—</option>
-            {c.ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-          </select>
+          <SelectUbicacion opciones={c.ubicaciones} />
         </Field>
         <Field label="Producto">
           <select name="producto_id" defaultValue={c.productos[0]?.id ?? ""} className={inputCls}>

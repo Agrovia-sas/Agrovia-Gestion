@@ -29,3 +29,16 @@ export async function cambiarActivo(tabla: Catalogo, id: string, activo: boolean
   revalidatePath("/configuracion");
   return { ok: activo ? "Reactivado." : "Desactivado." };
 }
+
+/** Agrega un depósito desde los formularios (si ya existe con ese nombre, devuelve el existente). */
+export async function crearDepositoRapido(nombre: string): Promise<{ value?: string; label?: string; error?: string }> {
+  const n = nombre.trim();
+  if (!n) return { error: "Escribí el nombre del depósito." };
+  const supabase = await createClient();
+  const { data: existe } = await supabase.from("depositos").select("id, nombre").ilike("nombre", n).maybeSingle();
+  if (existe) return { value: `deposito:${existe.id}`, label: `Depósito ${existe.nombre}` };
+  const { data, error } = await supabase.from("depositos").insert({ nombre: n }).select("id, nombre").single();
+  if (error || !data) return { error: error ? mensajeError(error) : "No se pudo agregar." };
+  revalidatePath("/configuracion");
+  return { value: `deposito:${data.id}`, label: `Depósito ${data.nombre}` };
+}
