@@ -80,8 +80,8 @@ export default async function Tercero({ params, searchParams }: { params: Promis
     return { anio: a, vendio: x.vende.bolsas || hv?.bolsas || 0, compro: x.compra.bolsas || hc?.bolsas || 0 };
   });
   const lados = [
-    { titulo: `Te vendió (como productor)`, d: r.vende, precioLabel: "Precio promedio de compra" },
-    { titulo: `Te compró (como cliente)`, d: r.compra, precioLabel: "Precio promedio de venta" },
+    { titulo: `Te vendió (como productor)`, d: r.vende },
+    { titulo: `Te compró (como cliente)`, d: r.compra },
   ].filter((x) => x.d.ops > 0);
 
   const pendiente = (ops ?? [])
@@ -151,13 +151,11 @@ export default async function Tercero({ params, searchParams }: { params: Promis
           <p className="text-sm text-texto-2">Sin operaciones en {anio}.</p>
         ) : (
           <div className="space-y-6">
-            {lados.map(({ titulo, d, precioLabel }) => (
+            {lados.map(({ titulo, d }) => (
               <div key={titulo}>
                 <p className="mb-2 font-medium">{titulo}</p>
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Bolsas</div><div className="text-xl font-semibold tabular-nums">{bolsas(d.bolsas)}</div><div className="text-xs text-texto-2">{d.ops} operaciones</div></div>
-                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Monto</div><div className="text-xl font-semibold tabular-nums">{d.monto ? $(d.monto) : "—"}</div></div>
-                  <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">{precioLabel}</div><div className="text-xl font-semibold tabular-nums">{d.bolsas && d.monto ? $(Math.round(d.monto / d.bolsas)) : "—"}</div></div>
                   <div className="rounded-lg bg-fondo p-3"><div className="text-xs text-texto-2">Ganancia AGROVIA</div><div className="text-xl font-semibold tabular-nums text-marca">{d.ganancia ? $(d.ganancia) : "—"}</div></div>
                 </div>
                 {d.porMes.some((x) => x > 0) && (
