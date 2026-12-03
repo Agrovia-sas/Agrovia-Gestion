@@ -77,7 +77,7 @@ export async function registrarCobroPago(cuentaId: string, _prev: Resultado, for
   }
   aplicaciones = aplicaciones.filter((a) => a.importe > 0);
   const total = aplicaciones.reduce((s, a) => s + a.importe + (a.iva_facturado || 0), 0);
-  const extra = parseImporte(formData.get("extra")) ?? 0;
+  const extra = (parseImporte(formData.get("extra")) ?? 0) + (Number(formData.get("extra_total")) || 0);
   const importe = Math.round((total + extra) * 100) / 100;
   if (!tercero_id) return { error: sentido === "cobrar" ? "Elegí quién te pagó." : "Elegí a quién le pagaste." };
   if (importe <= 0) return { error: "Marcá qué se cancela o indicá un importe." };

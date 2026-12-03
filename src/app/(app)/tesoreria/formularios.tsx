@@ -44,27 +44,45 @@ function CobroPago({ sentido, terceros, hoy, medio, cuentaId, terceroInicial = "
   const [lista, setLista] = useState<Pendiente[]>([]);
   const [sel, setSel] = useState<Record<string, { on: boolean; importe: string; factura: boolean; numero: string }>>({});
   const [extra, setExtra] = useState("");
+  const [montoTotal, setMontoTotal] = useState("");
   const [cargando, start] = useTransition();
 
   useEffect(() => {
     setSel({});
+    setMontoTotal("");
     if (!tercero) return setLista([]);
     start(async () => setLista(await pendientesDe(tercero, sentido)));
   }, [tercero, sentido]);
 
+  // Si pone un monto total, se reparte entre lo marcado, en orden (cada una hasta su pendiente).
+  const usaTotal = montoTotal.trim() !== "";
+  const repartido = new Map<string, number>();
+  let sobrante = 0;
+  if (usaTotal) {
+    let resto = num(montoTotal);
+    lista.filter((p) => sel[p.id]?.on).forEach((p) => {
+      const imp = Math.max(0, Math.min(Number(p.pendiente), resto));
+      repartido.set(p.id, Math.round(imp * 100) / 100);
+      resto -= imp;
+    });
+    sobrante = Math.max(0, Math.round(resto * 100) / 100);
+  }
+
   const aplic = lista
     .filter((p) => sel[p.id]?.on)
+    .filter((p) => !usaTotal || (repartido.get(p.id) ?? 0) > 0)
     .map((p) => {
-      const imp = num(sel[p.id].importe);
+      const imp = usaTotal ? repartido.get(p.id) ?? 0 : num(sel[p.id].importe);
       const iva = p.tipo === "comision" && sel[p.id].factura ? Math.round(imp * 0.21 * 100) / 100 : 0;
       return { obligacion_id: p.id, importe: imp, iva_facturado: iva, factura_numero: sel[p.id].numero || null };
     });
-  const total = aplic.reduce((s, a) => s + a.importe + a.iva_facturado, 0) + num(extra);
+  const total = aplic.reduce((s, a) => s + a.importe + a.iva_facturado, 0) + num(extra) + sobrante;
 
   return (
     <ActionForm action={registrarCobroPago.bind(null, cuentaId)} submit={sentido === "cobrar" ? `Registrar cobro de ${$(total)}` : `Registrar pago de ${$(total)}`}>
       <input type="hidden" name="sentido" value={sentido} />
       <input type="hidden" name="aplicaciones" value={JSON.stringify(aplic)} />
+      {usaTotal && sobrante > 0 && <input type="hidden" name="extra_total" value={sobrante} />}
       <Field label={sentido === "cobrar" ? "¿Quién te pagó? *" : "¿A quién le pagaste? *"}>
         <select name="tercero_id" value={tercero} onChange={(e) => setTercero(e.target.value)} className={inputCls}>
           <option value="">—</option>
@@ -94,7 +112,14 @@ function CobroPago({ sentido, terceros, hoy, medio, cuentaId, terceroInicial = "
                   </label>
                   {s.on && (
                     <div className="mt-2 grid grid-cols-2 gap-2 pl-6">
-                      <input value={s.importe} onChange={(e) => set({ importe: e.target.value })} inputMode="decimal" className={inputCls} aria-label="Importe aplicado" />
+                      {usaTotal ? (
+                        <p className="self-center text-sm">
+                          Se aplica <strong className="tabular-nums">{$(repartido.get(p.id) ?? 0)}</strong>
+                          {(repartido.get(p.id) ?? 0) < Number(p.pendiente) && <span className="text-xs text-texto-2"> (queda {$(Number(p.pendiente) - (repartido.get(p.id) ?? 0))})</span>}
+                        </p>
+                      ) : (
+                        <input value={s.importe} onChange={(e) => set({ importe: e.target.value })} inputMode="decimal" className={inputCls} aria-label="Importe aplicado" />
+                      )}
                       {p.tipo === "comision" && sentido === "cobrar" && (
                         <label className="flex items-center gap-1 text-xs">
                           <input type="checkbox" checked={s.factura} onChange={(e) => set({ factura: e.target.checked })} /> Con factura (+IVA 21%)
@@ -110,6 +135,19 @@ function CobroPago({ sentido, terceros, hoy, medio, cuentaId, terceroInicial = "
             })}
           </ul>
         </div>
+      )}
+      {tercero && lista.length > 0 && (
+        <Field
+          label={sentido === "cobrar" ? "Monto total que te pagó (opcional)" : "Monto total que pagaste (opcional)"}
+          hint="Si lo completás, se reparte solo entre las operaciones marcadas, en el orden de la lista. Si lo dejás vacío, ponés el importe de cada una."
+        >
+          <input value={montoTotal} onChange={(e) => setMontoTotal(e.target.value)} inputMode="decimal" placeholder="Ej: 30.000.000" className={inputCls} />
+        </Field>
+      )}
+      {usaTotal && sobrante > 0 && (
+        <p className="rounded-lg border border-pendiente/30 bg-pendiente/5 px-3 py-2 text-sm">
+          Sobran <strong>{$(sobrante)}</strong> que no cancelan nada marcado: quedan en la cuenta como ingreso sin aplicar (a cuenta).
+        </p>
       )}
       <Field label={sentido === "cobrar" ? "Otro ingreso sin aplicar (opcional)" : "Otro importe sin aplicar (opcional)"} hint="Por ejemplo, un anticipo. Queda en la cuenta sin cancelar nada.">
         <input name="extra" value={extra} onChange={(e) => setExtra(e.target.value)} inputMode="decimal" className={inputCls} />
