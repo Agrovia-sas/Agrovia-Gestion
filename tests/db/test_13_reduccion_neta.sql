@@ -11,8 +11,22 @@ begin
   perform t.igual(obligacion_pendiente(vta), 41400000.00, 'el cliente debe el neto (1.200 × 34.500)');
   perform t.igual((select coalesce(sum(obligacion_pendiente(id)), 0) from obligaciones where operacion_id = op and tipo = 'nota_credito'), 0::numeric, 'notas de crédito sin saldo suelto');
   perform t.igual((t.comision(op)).importe_cobrado, 0.00, 'compensar no cuenta como cobro de utilidad');
-  -- Cobra la mitad de la venta neta: la mitad de la utilidad (600.000)
-  m := t.mov('Caja efectivo', 20700000, 'MILLENIUM ECOLOGICO');
-  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (vta, 'movimiento', m, 20700000);
-  perform t.igual((t.comision(op)).importe_cobrado, 300000.00, 'utilidad cobrada proporcional a la venta neta');
+  -- Cobra 23M al cliente y paga 23M al productor: todavía no queda ganancia en mano
+  m := t.mov('Caja efectivo', 23000000, 'MILLENIUM ECOLOGICO');
+  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (vta, 'movimiento', m, 23000000);
+  perform t.igual((t.comision(op)).importe_cobrado, 600000.00, 'sin pagar al productor, lo cobrado cubre la ganancia');
+  m := t.mov('Caja efectivo', -23000000, 'DOG SRL');
+  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (cmp, 'movimiento', m, 23000000);
+  perform t.igual((t.comision(op)).importe_cobrado, 0.00, 'cobrado − pagado = 0: ganancia sin cobrar');
+  perform t.igual((t.comision(op)).estado::text, 'esperando_carga', 'sigue pendiente');
+  -- El cliente paga 200.000 más que lo pagado al productor
+  m := t.mov('Caja efectivo', 200000, 'MILLENIUM ECOLOGICO');
+  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (vta, 'movimiento', m, 200000);
+  perform t.igual((t.comision(op)).importe_cobrado, 200000.00, 'ganancia en mano = cobrado − pagado');
+  -- Termina de cobrar y pagar todo: ganancia completa
+  m := t.mov('Caja efectivo', 18200000, 'MILLENIUM ECOLOGICO');
+  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (vta, 'movimiento', m, 18200000);
+  m := t.mov('Caja efectivo', -17800000, 'DOG SRL');
+  insert into aplicaciones (obligacion_id, origen, movimiento_id, importe) values (cmp, 'movimiento', m, 17800000);
+  perform t.igual((t.comision(op)).importe_cobrado, 600000.00, 'todo cobrado y pagado: ganancia completa');
 end $$;
