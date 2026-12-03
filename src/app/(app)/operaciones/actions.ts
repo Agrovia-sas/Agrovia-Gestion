@@ -235,8 +235,23 @@ export async function editarOperacion(operacionId: string, _prev: Resultado, for
   const p = esquemaEdicion.safeParse(Object.fromEntries(formData));
   if (!p.success) return { error: errorZod(p.error) };
   const supabase = await createClient();
-  const { data: actual } = await supabase.from("operaciones").select("modalidad, bolsas_cargadas, bolsas_en_custodia").eq("id", operacionId).maybeSingle();
+  const { data: actual } = await supabase
+    .from("operaciones")
+    .select("modalidad, bolsas_cargadas, bolsas_en_custodia, bolsas_negociadas, bolsas_ajustes")
+    .eq("id", operacionId)
+    .maybeSingle();
   if (!actual) return { error: "No se encontró la operación." };
+
+  // Cantidad de bolsas: se corrige con un ajuste (queda registrado en la operación)
+  const bolsasRaw = String(formData.get("bolsas_total") ?? "").replace(/\./g, "").trim();
+  const totalActual = actual.bolsas_negociadas + actual.bolsas_ajustes;
+  let delta = 0;
+  if (bolsasRaw) {
+    const nuevoTotal = Number(bolsasRaw);
+    if (!Number.isInteger(nuevoTotal) || nuevoTotal <= 0) return { error: "La cantidad de bolsas tiene que ser un número entero mayor a 0." };
+    if (nuevoTotal < actual.bolsas_cargadas) return { error: `No puede ser menos de lo ya cargado (${actual.bolsas_cargadas} bolsas).` };
+    delta = nuevoTotal - totalActual;
+  }
   const { ubicacion: u, ...d } = p.data;
   if (actual.modalidad === "facturado" && (!d.comprador_id || d.precio_venta === null)) {
     return { error: "En Facturado hacen falta comprador y precio de venta." };
@@ -257,6 +272,14 @@ export async function editarOperacion(operacionId: string, _prev: Resultado, for
 
   const { error } = await supabase.from("operaciones").update(cambios).eq("id", operacionId);
   if (error) return { error: mensajeError(error) };
+  if (delta !== 0) {
+    const { error: eAj } = await supabase.from("operacion_ajustes").insert({
+      operacion_id: operacionId,
+      delta_bolsas: delta,
+      motivo: `Corrección de cantidad: de ${totalActual} a ${totalActual + delta} bolsas (Editar operación)`,
+    });
+    if (eAj) return { error: `Se guardó el resto, pero no la cantidad de bolsas: ${mensajeError(eAj)}` };
+  }
   revalidatePath(`/operaciones/${operacionId}`);
   revalidatePath("/operaciones");
   revalidatePath("/");

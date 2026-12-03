@@ -173,6 +173,9 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                     {c.productos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                   </select>
                 </Field>
+                <Field label="Cantidad de bolsas *" hint={(o.bolsas_cargadas ?? 0) > 0 ? `Ya cargadas: ${bolsas(o.bolsas_cargadas)} (no puede ser menos)` : undefined}>
+                  <input name="bolsas_total" inputMode="numeric" required defaultValue={o.bolsas_totales ?? ""} className={inputCls} />
+                </Field>
                 <Field label="Kg por bolsa"><input name="kg_por_bolsa" inputMode="decimal" defaultValue={o.kg_por_bolsa ?? 50} className={inputCls} /></Field>
                 <Field label="Precio compra por bolsa *"><input name="precio_compra" inputMode="decimal" required defaultValue={o.precio_compra ?? ""} className={inputCls} /></Field>
                 <Field label={esFacturado ? "Precio venta por bolsa *" : "Precio venta por bolsa"}><input name="precio_venta" inputMode="decimal" required={esFacturado} defaultValue={o.precio_venta ?? ""} className={inputCls} /></Field>
