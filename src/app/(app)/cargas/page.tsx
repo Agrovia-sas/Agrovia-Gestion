@@ -58,7 +58,7 @@ export default async function Cargas() {
                 <Field label="Remito"><input name="remito" className={inputCls} /></Field>
                 <Field label="Orden de retiro"><input name="orden_retiro" className={inputCls} /></Field>
                 <Field label="Transportista">
-                  <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" />
+                  <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" rol="transportista" />
                 </Field>
               </div>
               <p className="text-xs text-texto-2">Sale desde la ubicación de la operación. Para elegir otra, cargala desde la ficha de la operación.</p>

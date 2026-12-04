@@ -152,10 +152,10 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Fecha de cierre"><input type="date" name="fecha_cierre" defaultValue={o.fecha_cierre ?? ""} className={inputCls} /></Field>
                 <Field label="Vendedor *">
-                  <SelectTercero name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" defaultValue={o.vendedor_id} requerido />
+                  <SelectTercero name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" defaultValue={o.vendedor_id} requerido rol="productor" />
                 </Field>
                 <Field label={esFacturado ? "Comprador *" : "Comprador"} hint={esFacturado ? undefined : "Vacío = todavía no se vendió"}>
-                  <SelectTercero name="comprador_id" principales={c.compradores} todos={c.terceros} etiqueta="Clientes" defaultValue={o.comprador_id} requerido={esFacturado} />
+                  <SelectTercero name="comprador_id" principales={c.compradores} todos={c.terceros} etiqueta="Clientes" defaultValue={o.comprador_id} requerido={esFacturado} rol="comprador" />
                 </Field>
                 <Field label="Zafra"><input name="zafra" inputMode="numeric" defaultValue={o.zafra ?? ""} className={inputCls} /></Field>
                 <Field label="Marca">
@@ -273,7 +273,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                               <SelectUbicacion opciones={c.ubicaciones} defaultValue={cg.ingenio_id ? `ingenio:${cg.ingenio_id}` : cg.deposito_id ? `deposito:${cg.deposito_id}` : ""} />
                             </Field>
                             <Field label="Transportista">
-                              <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" defaultValue={cg.transportista_id} />
+                              <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" defaultValue={cg.transportista_id} rol="transportista" />
                             </Field>
                             <Field label="Chofer"><input name="chofer" defaultValue={cg.chofer ?? ""} className={inputCls} /></Field>
                             <Field label="Patente"><input name="patente" defaultValue={cg.patente ?? ""} className={inputCls} /></Field>
@@ -303,7 +303,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                       <SelectUbicacion opciones={c.ubicaciones} defaultValue={ubicacionActual} />
                     </Field>
                     <Field label="Transportista">
-                      <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" />
+                      <SelectTercero name="transportista_id" principales={c.transportistas} todos={c.terceros} etiqueta="Transportistas" rol="transportista" />
                     </Field>
                     <Field label="Chofer (nombre y apellido)"><input name="chofer" className={inputCls} /></Field>
                     <Field label="Patente"><input name="patente" className={inputCls} /></Field>
@@ -511,7 +511,7 @@ export default async function Operacion({ params }: { params: Promise<{ id: stri
                 <details className="mt-3 rounded-lg border border-borde p-3">
                   <summary className="cursor-pointer text-sm font-medium text-marca">+ Agregar reparto</summary>
                   <ActionForm action={agregarParticipante.bind(null, o.comision_id!, id)} submit="Agregar" className="mt-3 space-y-3">
-                    <SelectTercero name="tercero_id" principales={c.comisionistas} todos={c.terceros} etiqueta="Comisionistas" requerido />
+                    <SelectTercero name="tercero_id" principales={c.comisionistas} todos={c.terceros} etiqueta="Comisionistas" requerido rol="comisionista" />
                     <div className="flex gap-2">
                       <select name="tipo" className={inputCls}><option value="porcentaje">%</option><option value="monto">Monto fijo</option></select>
                       <input name="valor" inputMode="decimal" required defaultValue="50" className={inputCls} />

@@ -165,7 +165,7 @@ export default async function CustodiaDueno({ params }: { params: Promise<{ id: 
         </Card>
         <Card title="Registrar movimiento" className="lg:col-span-2 print:hidden">
           <ActionForm action={registrarMovimiento} submit="Registrar">
-            <CamposMovimiento hoy={hoy()} duenoId={id} terceros={c.terceros} compradores={c.compradores} marcas={c.marcas} ubicaciones={c.ubicaciones} />
+            <CamposMovimiento hoy={hoy()} duenoId={id} terceros={c.terceros} compradores={c.compradores} productores={c.productores} marcas={c.marcas} ubicaciones={c.ubicaciones} />
           </ActionForm>
           <p className="mt-4 text-xs text-texto-2">
             Para vender con sus bolsas: creá la operación normal (Menudeo o Compra-venta) con <strong>{dueno.razon_social}</strong> como vendedor y marcá

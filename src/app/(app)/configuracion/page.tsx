@@ -57,7 +57,7 @@ export default async function Configuracion() {
           titulo="Depósitos de cañeros"
           items={(depositos ?? []).map((d) => ({ ...d, extra: (d.terceros as { razon_social: string } | null)?.razon_social }))}
         >
-          <SelectTercero name="canero_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" vacio="Cañero dueño (opcional)" />
+          <SelectTercero name="canero_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" vacio="Cañero dueño (opcional)" rol="productor" />
         </Lista>
         <Lista tabla="productos" titulo="Productos" items={productos ?? []} />
         {perfil?.rol === "admin" && <Lista tabla="categorias_gasto" titulo="Categorías de gasto" items={categorias ?? []} />}

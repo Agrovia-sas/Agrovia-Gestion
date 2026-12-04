@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Field, inputCls } from "@/components/ui";
+import { SelectTercero } from "@/components/select-tercero";
+import { SelectUbicacion } from "@/components/select-ubicacion";
 
 type T = { id: string; razon_social: string };
 type Opcion = { value: string; label: string };
@@ -20,6 +22,7 @@ export function CamposMovimiento({
   duenoId,
   terceros,
   compradores,
+  productores,
   marcas,
   ubicaciones,
 }: {
@@ -27,6 +30,7 @@ export function CamposMovimiento({
   duenoId?: string;
   terceros: T[];
   compradores: T[];
+  productores?: T[];
   marcas: { id: string; nombre: string }[];
   ubicaciones: Opcion[];
 }) {
@@ -35,13 +39,6 @@ export function CamposMovimiento({
   const conDesde = ["traslado", "entrega", "retiro"].includes(tipo);
   const conHacia = ["ingreso", "traslado", "reposicion"].includes(tipo);
   const conTransporte = tipo !== "pago_plata";
-
-  const lugares = (
-    <>
-      <option value="">—</option>
-      {ubicaciones.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-    </>
-  );
 
   return (
     <>
@@ -55,10 +52,7 @@ export function CamposMovimiento({
           <input type="hidden" name="dueno_id" value={duenoId} />
         ) : (
           <Field label="Dueño de las bolsas *">
-            <select name="dueno_id" required defaultValue="" className={inputCls}>
-              <option value="">—</option>
-              {terceros.map((x) => <option key={x.id} value={x.id}>{x.razon_social}</option>)}
-            </select>
+            <SelectTercero name="dueno_id" principales={productores ?? []} todos={terceros} etiqueta="Productores" requerido rol="productor" />
           </Field>
         )}
         <Field label="Bolsas *"><input name="bolsas" inputMode="numeric" required className={inputCls} /></Field>
@@ -69,14 +63,11 @@ export function CamposMovimiento({
             {marcas.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
           </select>
         </Field>
-        {conDesde && <Field label="Salen desde *"><select name="desde" required className={inputCls}>{lugares}</select></Field>}
-        {conHacia && <Field label={tipo === "traslado" ? "Van a *" : "Quedan en *"}><select name="hacia" required className={inputCls}>{lugares}</select></Field>}
+        {conDesde && <Field label="Salen desde *"><SelectUbicacion name="desde" opciones={ubicaciones} requerido /></Field>}
+        {conHacia && <Field label={tipo === "traslado" ? "Van a *" : "Quedan en *"}><SelectUbicacion name="hacia" opciones={ubicaciones} requerido /></Field>}
         {tipo === "entrega" && (
           <Field label="Se entregaron a">
-            <select name="destinatario_id" defaultValue="" className={inputCls}>
-              <option value="">—</option>
-              {compradores.map((x) => <option key={x.id} value={x.id}>{x.razon_social}</option>)}
-            </select>
+            <SelectTercero name="destinatario_id" principales={compradores} todos={terceros} etiqueta="Clientes" rol="comprador" />
           </Field>
         )}
         {tipo === "pago_plata" && <Field label="Importe pagado *"><input name="importe" inputMode="decimal" required className={inputCls} /></Field>}

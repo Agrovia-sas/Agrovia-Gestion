@@ -67,3 +67,22 @@ export async function editarTercero(id: string, _prev: Resultado, formData: Form
   revalidatePath(`/terceros/${id}`);
   return { ok: "Datos guardados." };
 }
+
+type RolTercero = "comprador" | "productor" | "proveedor" | "transportista" | "comisionista" | "otro";
+
+/** Alta rápida desde cualquier formulario. Si ya existe con ese nombre, lo devuelve y le suma el rol. */
+export async function crearTerceroRapido(nombre: string, rol: RolTercero | null): Promise<{ id?: string; razon_social?: string; error?: string }> {
+  const n = nombre.replace(/\s+/g, " ").trim();
+  if (n.length < 2) return { error: "Escribí el nombre." };
+  const supabase = await createClient();
+  let { data: t } = await supabase.from("terceros").select("id, razon_social").ilike("razon_social", n).maybeSingle();
+  if (!t) {
+    const { data, error } = await supabase.from("terceros").insert({ razon_social: n.toUpperCase() }).select("id, razon_social").single();
+    if (error || !data) return { error: error ? mensajeError(error) : "No se pudo agregar." };
+    t = data;
+  }
+  if (rol) await supabase.from("tercero_roles").upsert({ tercero_id: t.id, rol }, { onConflict: "tercero_id,rol", ignoreDuplicates: true });
+  revalidatePath("/terceros");
+  revalidatePath("/productores");
+  return { id: t.id, razon_social: t.razon_social };
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { SelectUbicacion } from "@/components/select-ubicacion";
+import { SelectTercero } from "@/components/select-tercero";
 import { useState } from "react";
 import { Field, inputCls } from "@/components/ui";
 import { $ } from "@/lib/format";
@@ -13,23 +14,6 @@ function num(s: string) {
   if (!t) return 0;
   const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
   return Number.isFinite(n) ? n : 0;
-}
-
-function Terceros({ name, principales, todos, etiqueta, requerido, valor }: { name: string; principales: T[]; todos: T[]; etiqueta: string; requerido?: boolean; valor?: string }) {
-  const ids = new Set(principales.map((p) => p.id));
-  return (
-    <select name={name} required={requerido} defaultValue={valor ?? ""} className={inputCls}>
-      <option value="">—</option>
-      {principales.length > 0 && (
-        <optgroup label={etiqueta}>
-          {principales.map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
-        </optgroup>
-      )}
-      <optgroup label="Otros terceros">
-        {todos.filter((t) => !ids.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
-      </optgroup>
-    </select>
-  );
 }
 
 export function CamposOperacion({
@@ -84,13 +68,13 @@ export function CamposOperacion({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Vendedor *">
-          <Terceros name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" requerido valor={vendedorInicial} />
+          <SelectTercero name="vendedor_id" principales={c.productores} todos={c.terceros} etiqueta="Productores" requerido defaultValue={vendedorInicial} rol="productor" />
         </Field>
         <Field label={modalidad === "facturado" ? "Comprador *" : "Comprador"} hint={modalidad !== "facturado" ? "Vacío si todavía no se vendió" : undefined}>
-          <Terceros name="comprador_id" principales={c.compradores} todos={c.terceros} etiqueta="Clientes" requerido={modalidad === "facturado"} />
+          <SelectTercero name="comprador_id" principales={c.compradores} todos={c.terceros} etiqueta="Clientes" requerido={modalidad === "facturado"} rol="comprador" />
         </Field>
         <Field label="Comisionista" hint="Si la comisión se reparte (50% por defecto)">
-          <Terceros name="comisionista_id" principales={c.comisionistas} todos={c.terceros} etiqueta="Comisionistas" />
+          <SelectTercero name="comisionista_id" principales={c.comisionistas} todos={c.terceros} etiqueta="Comisionistas" rol="comisionista" />
         </Field>
       </div>
 

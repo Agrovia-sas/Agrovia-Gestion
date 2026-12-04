@@ -7,7 +7,7 @@ import { inputCls } from "@/components/ui";
 type Op = { value: string; label: string };
 
 /** Select de "dónde está la mercadería" con opción para agregar un depósito nuevo a mano. */
-export function SelectUbicacion({ name = "ubicacion", opciones, defaultValue = "" }: { name?: string; opciones: Op[]; defaultValue?: string }) {
+export function SelectUbicacion({ name = "ubicacion", opciones, defaultValue = "", requerido }: { name?: string; opciones: Op[]; defaultValue?: string; requerido?: boolean }) {
   const [lista, setLista] = useState(opciones);
   const [valor, setValor] = useState(defaultValue);
   const [nuevo, setNuevo] = useState("");
@@ -28,7 +28,7 @@ export function SelectUbicacion({ name = "ubicacion", opciones, defaultValue = "
 
   return (
     <div className="space-y-2">
-      <select name={nombreSiNoAgrega(agregando, name)} value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls}>
+      <select name={nombreSiNoAgrega(agregando, name)} required={requerido && !agregando} value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls}>
         <option value="">—</option>
         {lista.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
         <option value="__nuevo">+ Agregar depósito nuevo…</option>

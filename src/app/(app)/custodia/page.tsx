@@ -92,7 +92,7 @@ export default async function Custodia() {
 
         <Card title="Registrar movimiento" className="lg:col-span-2">
           <ActionForm action={registrarMovimiento} submit="Registrar">
-            <CamposMovimiento hoy={hoy()} terceros={c.terceros} compradores={c.compradores} marcas={c.marcas} ubicaciones={c.ubicaciones} />
+            <CamposMovimiento hoy={hoy()} terceros={c.terceros} compradores={c.compradores} productores={c.productores} marcas={c.marcas} ubicaciones={c.ubicaciones} />
           </ActionForm>
         </Card>
       </div>

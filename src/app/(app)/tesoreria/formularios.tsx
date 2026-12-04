@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { ActionForm } from "@/components/action-form";
+import { SelectTercero } from "@/components/select-tercero";
 import { cx, Field, inputCls } from "@/components/ui";
 import { $ } from "@/lib/format";
 import { arqueo, pendientesDe, registrarCobroPago, registrarGasto, registrarOtro, saldoInicial, transferir, type Pendiente } from "./actions";
@@ -84,10 +85,7 @@ function CobroPago({ sentido, terceros, hoy, medio, cuentaId, terceroInicial = "
       <input type="hidden" name="aplicaciones" value={JSON.stringify(aplic)} />
       {usaTotal && sobrante > 0 && <input type="hidden" name="extra_total" value={sobrante} />}
       <Field label={sentido === "cobrar" ? "¿Quién te pagó? *" : "¿A quién le pagaste? *"}>
-        <select name="tercero_id" value={tercero} onChange={(e) => setTercero(e.target.value)} className={inputCls}>
-          <option value="">—</option>
-          {terceros.map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
-        </select>
+        <SelectTercero name="tercero_id" principales={[]} todos={terceros} etiqueta="Terceros" value={tercero} onChange={setTercero} rol={sentido === "cobrar" ? "comprador" : "productor"} />
       </Field>
       {tercero && (
         <div className="rounded-lg border border-borde">
@@ -180,10 +178,7 @@ function Gasto({ cuentaId, hoy, medio, categorias, terceros }: { cuentaId: strin
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Proveedor">
-          <select name="proveedor_id" defaultValue="" className={inputCls}>
-            <option value="">—</option>
-            {terceros.map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
-          </select>
+          <SelectTercero name="proveedor_id" principales={[]} todos={terceros} etiqueta="Terceros" rol="proveedor" />
         </Field>
         <Field label="N° factura"><input name="numero_factura" className={inputCls} /></Field>
       </div>
@@ -251,10 +246,7 @@ export function Formularios({
           <Field label="Importe *"><input name="importe" inputMode="decimal" required className={inputCls} /></Field>
           <Field label="Concepto *"><input name="concepto" required className={inputCls} placeholder="Aporte, retiro, comisión bancaria…" /></Field>
           <Field label="Tercero (opcional)">
-            <select name="tercero_id" defaultValue="" className={inputCls}>
-              <option value="">—</option>
-              {terceros.map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
-            </select>
+            <SelectTercero name="tercero_id" principales={[]} todos={terceros} etiqueta="Terceros" />
           </Field>
           <Comunes hoy={hoy} medio={medio} />
         </ActionForm>
