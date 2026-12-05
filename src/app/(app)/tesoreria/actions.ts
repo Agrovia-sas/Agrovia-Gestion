@@ -213,3 +213,32 @@ export async function revertir(movimientoId: string, _prev: Resultado, formData:
   refrescar();
   return { ok: "Movimiento revertido. Lo que había cancelado vuelve a estar pendiente." };
 }
+
+/** Adelanto / préstamo recibido (ej. de una financiera): entra la plata y queda la deuda a reponer. */
+export async function registrarAdelanto(cuentaId: string, _prev: Resultado, formData: FormData): Promise<Resultado> {
+  const tercero = texto(formData.get("tercero_id"));
+  const importe = parseImporte(formData.get("importe"));
+  const fecha = fechaDe(formData.get("fecha"));
+  const nota = texto(formData.get("concepto"));
+  if (!tercero) return { error: "Elegí quién te adelantó la plata." };
+  if (!importe || importe <= 0) return { error: "Indicá el importe." };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from("terceros").select("razon_social").eq("id", tercero).maybeSingle();
+  const concepto = `Adelanto de ${t?.razon_social ?? "tercero"} a reponer${nota ? ` · ${nota}` : ""}`;
+  const { error: e1 } = await supabase.from("obligaciones").insert({
+    sentido: "pagar",
+    tipo: "otro",
+    tercero_id: tercero,
+    importe,
+    fecha,
+    exigible: true,
+    concepto,
+  });
+  if (e1) return { error: mensajeError(e1) };
+  const { error } = await supabase.rpc("registrar_movimiento", {
+    p: { cuenta_id: cuentaId, fecha, importe, medio: medioDe(formData.get("medio"), "efectivo"), concepto, tercero_id: tercero },
+  });
+  if (error) return { error: `Quedó anotada la deuda, pero no el ingreso de la plata: ${mensajeError(error)}` };
+  refrescar();
+  return { ok: `Adelanto registrado: entró ${importe.toLocaleString("es-AR")} y quedó la deuda a reponer.` };
+}

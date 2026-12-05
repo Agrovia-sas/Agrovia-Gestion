@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SelectTercero } from "@/components/select-tercero";
 import { cx, Field, inputCls } from "@/components/ui";
 import { $ } from "@/lib/format";
-import { arqueo, pendientesDe, registrarCobroPago, registrarGasto, registrarOtro, saldoInicial, transferir, type Pendiente } from "./actions";
+import { arqueo, pendientesDe, registrarAdelanto, registrarCobroPago, registrarGasto, registrarOtro, saldoInicial, transferir, type Pendiente } from "./actions";
 
 type T = { id: string; razon_social: string };
 
@@ -191,6 +191,7 @@ const PESTANAS = [
   ["cobro", "Cobro"],
   ["pago", "Pago"],
   ["gasto", "Gasto"],
+  ["adelanto", "Adelanto recibido"],
   ["otro", "Otro"],
   ["transferencia", "Transferencia"],
   ["arqueo", "Arqueo"],
@@ -236,6 +237,21 @@ export function Formularios({
       {tab === "cobro" && <CobroPago key="c" sentido="cobrar" terceros={terceros} hoy={hoy} medio={medio} cuentaId={cuentaId} terceroInicial={inicial === "cobro" ? terceroInicial : ""} />}
       {tab === "pago" && <CobroPago key="p" sentido="pagar" terceros={terceros} hoy={hoy} medio={medio} cuentaId={cuentaId} terceroInicial={inicial === "pago" ? terceroInicial : ""} />}
       {tab === "gasto" && <Gasto cuentaId={cuentaId} hoy={hoy} medio={medio} categorias={categorias} terceros={terceros} />}
+
+      {tab === "adelanto" && (
+        <ActionForm action={registrarAdelanto.bind(null, cuentaId)} submit="Registrar adelanto">
+          <p className="rounded-lg bg-fondo px-3 py-2 text-sm text-texto-2">
+            Para cuando una financiera o un tercero te adelanta plata: entra la plata a esta cuenta y queda anotado que se la tenés que reponer.
+            Cuando la devuelvas, usá <strong>Pago</strong>, elegí al mismo tercero y marcá el adelanto.
+          </p>
+          <Field label="¿Quién te adelantó la plata? *">
+            <SelectTercero name="tercero_id" principales={[]} todos={terceros} etiqueta="Terceros" requerido rol="otro" />
+          </Field>
+          <Field label="Importe *"><input name="importe" inputMode="decimal" required className={inputCls} /></Field>
+          <Field label="Nota (opcional)"><input name="concepto" className={inputCls} placeholder="Ej: para pagarle a DOG" /></Field>
+          <Comunes hoy={hoy} medio={medio} />
+        </ActionForm>
+      )}
 
       {tab === "otro" && (
         <ActionForm action={registrarOtro.bind(null, cuentaId)} submit="Registrar">
